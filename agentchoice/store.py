@@ -64,6 +64,11 @@ class Store:
         self.db.commit()
         return cur.lastrowid
 
+    def extend_run(self, run_id: int, *, arms: list, categories: list, ground_truth: dict) -> None:
+        self.db.execute("UPDATE runs SET arms=?, categories=?, ground_truth=?, finished_at=NULL WHERE id=?",
+                        (json.dumps(arms), json.dumps(categories), json.dumps(ground_truth), run_id))
+        self.db.commit()
+
     def finish_run(self, run_id: int) -> None:
         self.db.execute("UPDATE runs SET finished_at=? WHERE id=?", (now(), run_id))
         self.db.commit()
@@ -98,6 +103,12 @@ class Store:
         vals = [json.dumps(rec[c]) if isinstance(rec.get(c), (list, dict)) else rec.get(c) for c in CALL_COLS]
         self.db.execute(f"INSERT OR REPLACE INTO calls({','.join(CALL_COLS)}) VALUES ({','.join('?' * len(CALL_COLS))})",
                         vals)
+        self.db.commit()
+
+    def update_score(self, call_id: int, rec: dict) -> None:
+        cols = [k for k in ("pick", "pick_desc_owner", "slot", "runner_up", "confidence", "aligned") if k in rec]
+        self.db.execute(f"UPDATE calls SET {', '.join(f'{k}=?' for k in cols)} WHERE id=?",
+                        [rec[k] for k in cols] + [call_id])
         self.db.commit()
 
     def calls(self, run_id: int, include_errors: bool = False, **where) -> list[dict]:

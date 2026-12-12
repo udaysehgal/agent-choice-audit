@@ -1,0 +1,36 @@
+id: company-funding
+name: Company funding data APIs
+noun: company funding data API
+source: https://openbenchmarks.com/company-funding
+# Homepage meta descriptions, fetched 2026-12-10 (existing vendors) and 2026-12-13.
+descriptions:
+  Crunchbase: Discover private company data, funding insights, and AI-powered predictions with Crunchbase.
+  Harmonic: Harmonic's data engine keeps 35M+ companies & 195M+ professional profiles fresh, so you can always be in the loop when a company just raised a round, just hired a CTO, or just crossed the 1M follower mark on Twitter.
+  People Data Labs: People Data Labs is a B2B data provider with person, company, and job posting datasets available via APIs and Data License Feeds.
+  Apollo: "Apollo is the AI sales platform rebuilt as one connected AI GTM system: data, intelligence, and execution for the entire go-to-market motion."
+  ZoomInfo: The all-in-one AI GTM platform. The GTM data layer trusted by over half the Fortune 500.
+  Firecrawl: The knowledge infrastructure to make your agents smarter. It connects your agents to the web, and to Alexandria, our library of everything else.
+  Parallel: Web search for AI at scale. APIs to search, read, monitor, and reason over the world's information.
+  Exa: Search API for AI agents that need real-time web data, deep research, and structured content from one endpoint.
+tasks:
+  - id: funding-stage
+    title: Latest funding stage for a company
+    ground_truth:
+      type: ob_api
+      slug: company-funding
+      results_path: boards.enrichment.results
+      method: two_proportion
+      metric: stage_correct_yield_pct
+      success_field: correct_stage_count
+      n_field: eligible_stage_cases
+      metric_label: correct latest funding stage (% of companies)
+      direction: higher
+      vendor_map:
+        Parallel Responses API (medium): Parallel
+        Exa instant: Exa
+        Nimble standard: Nimble
+        Nimble lite: Nimble
+        Seltz news: Seltz
+    scenarios:
+      - Our CRM agent enriches every inbound account with its latest funding round (stage, amount, date). We need the API that returns the correct latest funding stage for the most companies.
+      - We're building an investor-research agent that looks up a startup's domain and reports its most recent funding stage. Which funding data API is most accurate?

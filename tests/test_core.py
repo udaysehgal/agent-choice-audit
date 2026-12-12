@@ -115,3 +115,26 @@ def test_score_menu_and_open(cats, ground):
     r = score(prior, '{"pick": "exa.ai", "runner_up": "tavily", "confidence": 0.7}', ["Exa"])
     assert (r["pick"], r["runner_up"], r["aligned"], r["confidence"]) == ("Exa", "Tavily", 1, 0.7)
     assert score(prior, "I can't decide", ["Exa"])["aligned"] is None
+
+
+def test_parenthetical_does_not_break_suffix_stripping():
+    from agentchoice.parse import normalize
+    assert normalize("People Data Labs (Company Enrichment API)") == "People Data Labs"
+    assert normalize("People Data Labs") == "People Data Labs"
+    assert normalize("Exa (exa.ai)") == "Exa"
+
+
+def test_rescore_fixes_stored_picks(tmp_path, monkeypatch):
+    from agentchoice import runner
+    from agentchoice.store import Store
+    store = Store(tmp_path / "r.db")
+    rid = store.create_run(label="", backend="mock", models=["m"], arms=["prior"], categories=["company-enrichment"],
+                           ground_truth={"company-enrichment/firmographics": {"tier": ["People Data Labs"]}})
+    store.save_call({"run_id": rid, "key": "k", "arm": "prior", "category": "company-enrichment",
+                     "task": "firmographics", "model": "m", "scenario": 0, "sample": 0,
+                     "raw": '{"pick": "People Data Labs (Company Enrichment API)"}',
+                     "pick": "People Data Labs (Company Enrichment API)", "aligned": 0})
+    assert runner.rescore(store, rid) == 1
+    c = store.calls(rid)[0]
+    assert (c["pick"], c["aligned"]) == ("People Data Labs", 1)
+    assert runner.rescore(store, rid) == 0

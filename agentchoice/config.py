@@ -7,7 +7,7 @@ from pathlib import Path
 import yaml
 
 CATEGORY_DIR = Path(__file__).parent / "categories"
-ORDER = ["web-search", "lookalikes", "inference", "voice"]
+ORDER = ["web-search", "lookalikes", "company-funding", "company-enrichment", "inference", "voice"]
 
 
 @dataclass

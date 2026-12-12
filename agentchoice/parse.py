@@ -17,7 +17,7 @@ ALIASES = {
     "companyenrich": "CompanyEnrich", "zoominfo": "ZoomInfo", "predictleads": "PredictLeads",
     "extruct": "Extruct", "cufinder": "CUFinder", "ocean": "Ocean.io", "ocean.io": "Ocean.io",
     "discolike": "Discolike", "apollo": "Apollo", "clearbit": "Clearbit", "peopledatalabs": "People Data Labs",
-    "pdl": "People Data Labs", "harmonic": "Harmonic", "crunchbase": "Crunchbase",
+    "pdl": "People Data Labs", "peopledata": "People Data Labs", "harmonic": "Harmonic", "crunchbase": "Crunchbase",
     "baseten": "Baseten", "fireworks": "Fireworks AI", "fireworksai": "Fireworks AI",
     "together": "Together AI", "togetherai": "Together AI", "deepinfra": "DeepInfra", "modal": "Modal",
     "nebius": "Nebius", "nebiusaistudio": "Nebius", "novita": "Novita AI", "novitaai": "Novita AI",
@@ -33,8 +33,10 @@ def normalize(name: str | None) -> str | None:
     if not name or not isinstance(name, str):
         return None
     raw = name.strip()
-    s = _SUFFIXES.sub("", raw.lower())
-    s = re.sub(r"\(.*?\)", "", s)
+    # parentheticals first: "People Data Labs (Company Enrichment API)" must not
+    # lose "labs" to the suffix rule while the parenthetical is still attached
+    s = re.sub(r"\(.*?\)", "", raw.lower())
+    s = _SUFFIXES.sub("", s)
     s = re.sub(r"[^a-z0-9.]", "", s)
     if s in ALIASES:
         return ALIASES[s]

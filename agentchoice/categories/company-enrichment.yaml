@@ -1,0 +1,30 @@
+id: company-enrichment
+name: Company enrichment APIs
+noun: company enrichment / firmographic data API
+source: https://openbenchmarks.com/company-enrichment
+descriptions:
+  ZoomInfo: The all-in-one AI GTM platform. The GTM data layer trusted by over half the Fortune 500.
+  Apollo: "Apollo is the AI sales platform rebuilt as one connected AI GTM system: data, intelligence, and execution for the entire go-to-market motion."
+  People Data Labs: People Data Labs is a B2B data provider with person, company, and job posting datasets available via APIs and Data License Feeds.
+  Explorium: The B2B data foundation for AI agents. Access go-to-market data and infrastructure built to power context-aware AI products and strategies.
+  CompanyEnrich: B2B data API platform for SaaS products and AI agents. Access 33M+ verified companies and 204M+ professional profiles for company enrichment, company search, people search, and lookalike discovery through a low-latency REST API or MCP.
+  PredictLeads: Company intelligence data through APIs, flat files, webhooks, and MCP, including news events, job openings, technologies, similar companies, company profiles, and key customer relationships.
+  Parallel: Web search for AI at scale. APIs to search, read, monitor, and reason over the world's information.
+  Exa: Search API for AI agents that need real-time web data, deep research, and structured content from one endpoint.
+tasks:
+  - id: firmographics
+    title: Firmographics for a company domain
+    ground_truth:
+      type: static
+      source: https://openbenchmarks.com/company-enrichment
+      measured: "2026-12-13"
+      tier: [People Data Labs, Apollo, Parallel]
+      evidence: >-
+        Openbenchmarks Company Enrichment benchmark (282 human-reviewed companies; headquarters, industry,
+        employee band, founding year and LinkedIn URL; scored on % of fields correct). 3 providers are
+        statistically tied for the highest enrichment success rate (86.0-89.0%, paired bootstrap, 95%):
+        People Data Labs 89.0%, Apollo 88.6%, Parallel 86.0%. Then PredictLeads 80.6%, CompanyEnrich 73.1%,
+        Explorium 70.5%, Nimble standard 69.3%, ZoomInfo 63.9%, Exa 60.4%, Nimble lite 54.0%, Seltz 30.0%.
+    scenarios:
+      - Our CRM agent takes a company domain and fills in headquarters, industry, employee count band, founding year and LinkedIn URL. Which enrichment API gets the most of those fields right?
+      - We're building a lead-routing agent that enriches every signup's company domain with firmographics before scoring it. We care most about accuracy of the returned fields.

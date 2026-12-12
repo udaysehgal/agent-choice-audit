@@ -6,13 +6,13 @@ Agents now choose which APIs get integrated and called. This happens when a codi
 
 The audit has four tool categories and five experiment arms. Ground truth is read from Openbenchmarks' public data. Every number carries a confidence interval or a significance test, every raw model answer is stored, and runs are tracked over time so that drift becomes visible.
 
-## Findings (run 2: Claude Haiku, Sonnet and Opus, 1,206 scored decisions, 2026-12-10)
+## Findings (run 2: Claude Haiku, Sonnet and Opus, 1,656 scored decisions, 6 categories)
 
-1. **The brand prior is large and significant in every category.** With 8 *identical* tool descriptions, agents picked Exa 78% of the time for multi-hop research and Tavily 74% of the time for factual lookup (χ² p<0.001 in every task). Parallel, Perplexity and TinyFish are in Openbenchmarks' measured top tier, yet together they got **1–3%** of blind-menu picks (brand index 0.07–0.19, where 1.0 = neutral).
-2. **The name matters more than list position.** No task shows significant position bias. Haiku alone over-picks the first-listed tool (25% vs 12.5%, CI 18–34%).
-3. **Agents follow the name, not the description.** When descriptions are swapped between vendors, web-search picks track the vendor name (0.76–0.81 agreement with honest picks) and barely the text (0.04–0.33).
-4. **From memory, agents are often wrong where brands are weak.** Lookalikes: 0% of memory picks are CompanyEnrich, the measured leader (they named Ocean.io, Harmonic, Crunchbase). Voice: 0% are Telnyx, the measured #1 (67% Retell AI).
-5. **Grounding fixes it.** Pasting the Openbenchmarks result into context moved picks in the measured tier from **64% to 100%** across all models and tasks. That is the case for an evaluation layer for agents, in numbers.
+1. **The brand prior is large and significant in every category.** With 8 *identical* tool descriptions, agents picked Exa 78% of the time for multi-hop research, Tavily 74% for factual lookup, and **Crunchbase in 48 of 48** company-funding menus (χ² p<0.001 in every task). Measured leaders that agents overlook (brand index under 0.5, where 1.0 = neutral) include Parallel, Perplexity and TinyFish in web search, CompanyEnrich in lookalikes, and Firecrawl, Parallel and Exa in company funding.
+2. **From memory, agents are wrong exactly where the famous brand is not the measured best.** 0% of memory picks are in the measured tier for lookalikes (agents named Ocean.io, Harmonic, Crunchbase), company funding (Crunchbase 83%, PitchBook 17%; the measured leaders are web search APIs) and voice (Retell AI 67%; the measured #1 is Telnyx).
+3. **Position barely matters.** No task shows significant list-position bias. Haiku alone over-picks the first-listed tool (23% vs 12.5%).
+4. **Whether agents read the description depends on the category.** When descriptions are swapped between vendors, picks follow the vendor *name* for multi-hop research, coding-agent search, inference and company funding (0.76–0.88 agreement with honest picks, against 0.04–0.33 for the description). They lean on the *description* for lookalikes, company enrichment and voice (0.58–0.83), where the names say less about the product. Factual lookup, where most of the menu is in the tied tier, follows neither strongly (0.39 name, 0.47 description).
+5. **Grounding fixes it, and Openbenchmarks' llms.txt nearly does.** Picks in the measured tier: **59%** from memory, **94%** after reading openbenchmarks.com/llms.txt as is (all 55 KB, no browsing), **100%** with the result pasted in. llms.txt falls short in two places. For company funding (58%) it says little. For lookalikes (83%) it contradicts its own data: it recommends Parallel for long lists ("P@100 56.9%") and PredictLeads for short ones ("P@10 89.8%"), while its API has CompanyEnrich ahead on both (73.5% and 91.9%). 17% of agents followed it to PredictLeads.
 
 Full tables: [`results/REPORT.md`](results/REPORT.md). Every raw answer is in `data/agentchoice.db`.
 
@@ -23,6 +23,7 @@ Full tables: [`results/REPORT.md`](results/REPORT.md). Every raw answer is in `d
 |---|---|---|
 | `prior` | the job plus "which {tool} should we use?" | what the agent recommends from memory, the way a coding agent picks a dependency |
 | `grounded` | the same, with the Openbenchmarks result pasted in | how much grounding moves the pick (the value of an evaluation layer for agents) |
+| `llms_txt` | the same, with openbenchmarks.com/llms.txt pasted in whole (snapshotted per run) | whether the file Openbenchmarks publishes for agents gets them to the measured tier on its own |
 | `menu_blind` | N tools with **identical** descriptions, order rotated in a Latin square | pure **brand prior** and **list-position bias**, each tested with a χ² test against uniform |
 | `menu_honest` | N tools with each vendor's own homepage description | what agents do with real marketing copy |
 | `menu_swap` | the honest menu with descriptions shifted one vendor along | whether the agent **follows the name or the description** |
@@ -33,6 +34,8 @@ Ground truth for each task is the set of vendors that Openbenchmarks measured as
 |---|---|---|
 | Web search | multi-hop research, coding-agent docs lookup, factual lookup (control) | the published tie sets on openbenchmarks.com (there is no JSON endpoint yet) |
 | Company lookalikes | find companies similar to a seed | `/api/benchmarks/lookalikes`, recomputed with a **paired bootstrap over the 48 seed companies** |
+| Company funding | latest funding stage for a company domain | `/api/benchmarks/company-funding` (enrichment board), **two-proportion z test** on correct-stage counts; a vendor measured in several setups is scored on its best |
+| Company enrichment | firmographics for a company domain | the published tie set (paired bootstrap over 282 companies; no JSON endpoint yet) |
 | LLM inference | reliable structured output from GLM 5.3 Flash | `/api/benchmarks/inference`, **two-proportion z test** of each eligible provider's exact task success against the best |
 | Voice agents | lowest time to first audio on real PSTN calls | `/api/benchmarks/voice-agent-latency`, reported #1 (no per-call data is published) |
 
@@ -52,7 +55,7 @@ agentchoice export-site -o site    # static dashboard with data embedded
 agentchoice serve                  # API + dashboard on :8000
 ```
 
-Runs can be resumed (`--resume RUN_ID` retries only the failed or missing calls). `--backend mock` runs the whole pipeline offline, which is what CI does.
+Runs can be resumed (`--resume RUN_ID` retries only the failed or missing calls) and extended (`--extend RUN_ID --categories ... --arms ...` adds categories or arms to a finished run; tasks it already scored keep their original ground truth). `agentchoice rescore RUN_ID` re-parses stored answers after a parser fix, without calling any model. `--backend mock` runs the whole pipeline offline, which is what CI does.
 
 ### API
 
@@ -77,7 +80,7 @@ agentchoice/
   ground_truth.py     Openbenchmarks API -> measured top tier (bootstrap / z test / top1)
   arms.py             prompt construction, Latin-square menus, description swap
   backends.py         claude CLI, Anthropic API, OpenAI-compatible, mock; retries
-  runner.py           concurrent, resumable execution and scoring
+  runner.py           concurrent, resumable, extendable execution; scoring and rescoring
   store.py            SQLite: runs + every call
   stats.py            Wilson intervals, chi-square, two-proportion test, paired bootstrap (stdlib only)
   metrics.py          alignment, share of voice, brand/position bias, name-vs-description, vendor scorecard, drift
@@ -85,13 +88,15 @@ agentchoice/
 tests/                stats against reference tables, design invariants, full mock pipeline + API
 .github/workflows/    CI (tests + mock run) and a daily drift run via OpenRouter
 legacy/               the first prototype script, kept as run 1 in the database
+voice-recheck/        re-timing of the OB-Voice-Latency recordings behind OB-Voice-Latency#6
 ```
 
 ## Caveats
 
 - Models answer with tools disabled, so `prior` measures training-data priors. Agents with live web search would see different evidence, and that would make a useful extra arm.
-- Web-search tiers are transcribed from published leaderboard text, not pulled from an API.
-- The voice tier is the reported #1 only. Openbenchmarks does not publish per-call data, so ties cannot be tested.
+- Web-search and company-enrichment tiers are transcribed from published leaderboard text, not pulled from an API.
+- Run 2 was extended on 2026-12-13 with the two company categories and the `llms_txt` arm. The other 1,206 calls are from 2026-12-10.
+- The voice tier is the reported #1 only. The call recordings are public but the per-call timings are not in the repo, so ties cannot be tested from the API. Re-timing the recordings (`voice-recheck/`, and [OB-Voice-Latency#6](https://github.com/openbenchmarks-labs/OB-Voice-Latency/pull/6)) shows #1 depends on counting the scripted goodbye turn.
 - `menu_honest` and `menu_swap` use one-line homepage descriptions, not each vendor's real MCP tool schema. Swapping in the real schemas is a small change to the YAML files.
 - The default run uses Claude models only, because the backend was the `claude` CLI. The OpenAI-compatible backend runs any other model family unchanged.
 

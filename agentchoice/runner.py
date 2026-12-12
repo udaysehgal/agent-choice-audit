@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from .arms import SYSTEM, Cell, build_cells
 from .backends import BackendError, call_with_retry
 from .config import load_categories
-from .ground_truth import resolve_all
+from .ground_truth import fetch_llms_txt, resolve_all
 from .parse import extract_json, normalize, tool_name
 from .store import Store, now
 
@@ -30,15 +30,34 @@ def score(cell: Cell, text: str, tier: list[str]) -> dict:
 
 def execute(store: Store, *, backend: str, models: list[str], arms: list[str],
             category_ids: list[str] | None = None, samples: int = 2, workers: int = 6,
-            label: str = "", resume_run: int | None = None, refresh_gt: bool = False,
-            limit: int = 0, log=print) -> int:
-    cats = load_categories(category_ids)
-    if resume_run:
+            label: str = "", resume_run: int | None = None, extend_run: int | None = None,
+            refresh_gt: bool = False, limit: int = 0, log=print) -> int:
+    if extend_run:
+        # Add categories and/or arms to a finished run. Tasks it already scored keep
+        # the ground truth they were scored against; only new tasks are resolved now.
+        run = store.run(extend_run)
+        run_id = extend_run
+        cat_ids = list(dict.fromkeys(run["categories"] + (category_ids or [])))
+        cats = load_categories(cat_ids)
+        ground = dict(run["ground_truth"])
+        new = [c for c in cats if any(f"{c.id}/{t.id}" not in ground for t in c.tasks)]
+        ground.update({k: v for k, v in resolve_all(new, refresh=refresh_gt).items() if k not in ground})
+        arms = list(dict.fromkeys(run["arms"] + arms))
+        models = run["models"]
+        if "llms_txt" in arms and "_llms_txt" not in ground:
+            ground["_llms_txt"] = fetch_llms_txt(refresh=refresh_gt)
+        store.extend_run(run_id, arms=arms, categories=cat_ids, ground_truth=ground)
+    elif resume_run:
         run = store.run(resume_run)
+        cats = load_categories(run["categories"])
+        arms, models = run["arms"], run["models"]
         ground = run["ground_truth"]  # keep the ground truth the run started with
         run_id = resume_run
     else:
+        cats = load_categories(category_ids)
         ground = resolve_all(cats, refresh=refresh_gt)
+        if "llms_txt" in arms:
+            ground["_llms_txt"] = fetch_llms_txt(refresh=refresh_gt)
         run_id = store.create_run(label=label, backend=backend, models=models, arms=arms,
                                   categories=[c.id for c in cats], ground_truth=ground)
     done = store.done_keys(run_id)
@@ -79,3 +98,18 @@ def execute(store: Store, *, backend: str, models: list[str], arms: list[str],
     else:
         log(f"{counts['fail']} calls failed; rerun with --resume {run_id} to retry them")
     return run_id
+
+
+def rescore(store: Store, run_id: int) -> int:
+    """Re-parse a run's stored answers with the current parser, against the ground
+    truth the run was scored with. No model is called. Returns calls changed."""
+    run = store.run(run_id)
+    changed = 0
+    for c in store.calls(run_id):
+        cell = Cell(c["arm"], c["category"], c["task"], c["model"], c["scenario"], c["sample"],
+                    c["prompt"] or "", c["menu_order"] or [], c["desc_owner"] or [])
+        rec = score(cell, c["raw"], run["ground_truth"][f"{c['category']}/{c['task']}"]["tier"])
+        if (rec["pick"], rec["aligned"]) != (c["pick"], c["aligned"]):
+            store.update_score(c["id"], rec)
+            changed += 1
+    return changed

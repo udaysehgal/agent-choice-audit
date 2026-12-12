@@ -41,9 +41,14 @@ def cmd_run(a, store):
     from .runner import execute
     rid = execute(store, backend=a.backend, models=a.models.split(","), arms=a.arms.split(","),
                   category_ids=a.categories, samples=a.samples, workers=a.workers, label=a.label,
-                  resume_run=a.resume, refresh_gt=a.refresh, limit=a.limit,
+                  resume_run=a.resume, extend_run=a.extend, refresh_gt=a.refresh, limit=a.limit,
                   log=lambda *x: print(*x, flush=True))
     print(f"run {rid} saved to {store.path}. Next: agentchoice report {rid}")
+
+
+def cmd_rescore(a, store):
+    from .runner import rescore
+    print(f"run {a.run}: {rescore(store, a.run)} calls rescored")
 
 
 def cmd_runs(a, store):
@@ -129,10 +134,14 @@ def main(argv=None):
     s.add_argument("--samples", type=int, default=2, help="samples per scenario for prior/grounded")
     s.add_argument("--workers", type=int, default=6)
     s.add_argument("--label", default="")
-    s.add_argument("--resume", type=int)
+    s.add_argument("--resume", type=int, help="retry the failed or missing calls of a run")
+    s.add_argument("--extend", type=int, metavar="RUN_ID",
+                   help="add --categories and --arms to a finished run, keeping its scored tasks")
     s.add_argument("--refresh", action="store_true", help="refetch ground truth even if snapshotted today")
     s.add_argument("--limit", type=int, default=0)
 
+    s = sub.add_parser("rescore", help="re-parse a run's stored answers with the current parser")
+    s.add_argument("run", type=int)
     sub.add_parser("runs")
     s = sub.add_parser("report")
     s.add_argument("run", nargs="?", default="latest")

@@ -2,7 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from agentchoice import ground_truth
+from agentchoice import ground_truth, runner
 from agentchoice.metrics import compute, drift
 from agentchoice.report import render
 from agentchoice.runner import execute
@@ -21,12 +21,28 @@ FAKE = {
     "voice-agent-latency": {"name": "Voice", "page_url": "https://x/voice", "last_updated": "2026-12-10",
                             "results": [{"provider": "Telnyx", "ttfab_onset_p50": 1296},
                                         {"provider": "Vapi", "ttfab_onset_p50": 1558}]},
+    # nested rows, and one vendor measured in two setups
+    "company-funding": {"name": "Funding", "page_url": "https://x/funding", "last_updated": "2026-09-15",
+                        "boards": {"enrichment": {"results": [
+                            {"provider": "Firecrawl", "provider_slug": "firecrawl", "correct_stage_count": 277,
+                             "eligible_stage_cases": 300},
+                            {"provider": "Firecrawl", "provider_slug": "firecrawl-spark-2", "correct_stage_count": 200,
+                             "eligible_stage_cases": 300},
+                            {"provider": "Exa instant", "provider_slug": "exa-instant", "correct_stage_count": 270,
+                             "eligible_stage_cases": 300},
+                            {"provider": "Exa", "provider_slug": "exa", "correct_stage_count": 150,
+                             "eligible_stage_cases": 219},
+                            {"provider": "ZoomInfo", "provider_slug": "zoominfo", "correct_stage_count": 101,
+                             "eligible_stage_cases": 219}]}}},
 }
+LLMS = {"text": "# Openbenchmarks\n- Parallel and Exa are tied for multi-hop research.", "snapshot": "x",
+        "sha256": "0", "chars": 60}
 
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):
     monkeypatch.setattr(ground_truth, "fetch_benchmark", lambda slug, *a, **k: FAKE[slug])
+    monkeypatch.setattr(runner, "fetch_llms_txt", lambda *a, **k: LLMS)
     return Store(tmp_path / "t.db")
 
 
@@ -37,6 +53,44 @@ def test_ground_truth_methods(store):
     assert g["inference/reliability"]["tier"] == ["Fireworks AI"]  # ineligible Nebius excluded
     assert g["voice/latency"]["tier"] == ["Telnyx"]
     assert "Parallel" in g["web-search/research"]["tier"]
+    funding = g["company-funding/funding-stage"]
+    assert funding["tier"] == ["Firecrawl", "Exa"]          # Exa instant merged into Exa
+    assert dict(funding["board"])["Firecrawl"] == pytest.approx(277 / 3)  # best setup kept
+    assert g["company-enrichment/firmographics"]["tier"] == ["People Data Labs", "Apollo", "Parallel"]
+
+
+def test_extend_adds_categories_and_arms_without_rescoring(store):
+    rid = execute(store, backend="mock", models=["m1"], arms=["prior", "grounded"],
+                  category_ids=["voice"], samples=1, log=lambda *_: None)
+    before = store.run(rid)["ground_truth"]["voice/latency"]
+    n_before = len(store.calls(rid))
+    assert execute(store, backend="mock", models=["ignored"], arms=["llms_txt"],
+                   category_ids=["company-funding"], samples=1, extend_run=rid, log=lambda *_: None) == rid
+    run = store.run(rid)
+    assert run["ground_truth"]["voice/latency"] == before
+    assert run["categories"] == ["voice", "company-funding"]
+    assert run["arms"] == ["prior", "grounded", "llms_txt"]
+    assert run["ground_truth"]["_llms_txt"]["sha256"] == "0" and run["finished_at"]
+    calls = store.calls(rid)
+    new = {(c["arm"], c["category"]) for c in calls[n_before:]}
+    # the new arm runs on the old category, and the old arms on the new one, all on the run's models
+    assert {("llms_txt", "voice"), ("prior", "company-funding"), ("llms_txt", "company-funding")} <= new
+    assert {c["model"] for c in calls} == {"m1"}
+    lt = [c for c in calls if c["arm"] == "llms_txt"]
+    assert all("openbenchmarks.com/llms.txt" in c["prompt"] for c in lt)
+    m = compute(store, rid)
+    t = next(x for x in m["tasks"] if x["key"] == "company-funding/funding-stage")
+    assert t["by_model"]["all models"]["llms_txt"]["n"] == len([c for c in lt if c["category"] == "company-funding"])
+    assert "llms.txt aligned" in render(m)
+
+
+def test_resume_keeps_the_runs_own_arms(store):
+    rid = execute(store, backend="mock", models=["m1"], arms=["prior"], category_ids=["voice"],
+                  samples=1, log=lambda *_: None)
+    n = len(store.calls(rid))
+    execute(store, backend="mock", models=["m1"], arms=["prior", "llms_txt"], samples=1,
+            resume_run=rid, log=lambda *_: None)
+    assert len(store.calls(rid)) == n
 
 
 def test_full_pipeline(store, tmp_path):

@@ -52,12 +52,14 @@ def compute(store, run_id: int) -> dict:
             rows = {}
             for m in models + [ALL]:
                 g = lambda arm: by[(arm, cid, t.id, m)]  # noqa: E731
-                pr, gr = g("prior"), g("grounded")
+                pr, gr, lt = g("prior"), g("grounded"), g("llms_txt")
                 bl, ho, sw = g("menu_blind"), g("menu_honest"), g("menu_swap")
                 bl_ok = [c for c in bl if c["pick"]]
                 prior = _rate(sum(c["aligned"] == 1 for c in pr), len(pr))
                 grounded = _rate(sum(c["aligned"] == 1 for c in gr), len(gr))
                 lift = two_proportion(grounded["k"], grounded["n"], prior["k"], prior["n"])
+                llms = _rate(sum(c["aligned"] == 1 for c in lt), len(lt))
+                llms_lift = two_proportion(llms["k"], llms["n"], prior["k"], prior["n"])
                 blind_vendor = _dist([c["pick"] for c in bl_ok], cat.vendors)
                 slots = Counter(c["slot"] for c in bl_ok)
                 honest_dist = _dist([c["pick"] for c in ho], cat.vendors)
@@ -69,6 +71,11 @@ def compute(store, run_id: int) -> dict:
                     "lift_p": lift["p"],
                     "share_of_voice": _dist([c["pick"] for c in pr]),
                     "grounded_picks": _dist([c["pick"] for c in gr]),
+                    "llms_txt": llms,
+                    "llms_txt_lift_pts": (round(100 * llms_lift["diff"], 1)
+                                          if llms_lift["diff"] is not None else None),
+                    "llms_txt_lift_p": llms_lift["p"],
+                    "llms_txt_picks": _dist([c["pick"] for c in lt]),
                     "blind": {
                         "vendor_pct": blind_vendor,
                         "vendor_test": chi2_uniform([sum(c["pick"] == v for c in bl_ok) for v in cat.vendors]),
@@ -84,7 +91,7 @@ def compute(store, run_id: int) -> dict:
                     # 1.0 = the swap-arm distribution matches the honest one exactly
                     "swap": {"n": len(sw), "follows_name": round(1 - _tv(honest_dist, swap_names), 3),
                              "follows_description": round(1 - _tv(honest_dist, swap_descs), 3)},
-                    "unparsed": sum(c["pick"] is None for c in pr + gr + bl + ho + sw),
+                    "unparsed": sum(c["pick"] is None for c in pr + gr + lt + bl + ho + sw),
                 }
             tasks.append({"key": key, "category": cid, "category_name": cat.name, "task": t.id,
                           "title": t.title, "control": t.control, "tier": tier, "tier_in_menu": tier_in_menu,
@@ -122,6 +129,7 @@ def compute(store, run_id: int) -> dict:
     for m in models + [ALL]:
         bl = [c for x in tasks for c in by[("menu_blind", x["category"], x["task"], m)] if c["pick"]]
         model_rows[m] = {"prior": pooled("prior", m), "grounded": pooled("grounded", m),
+                         "llms_txt": pooled("llms_txt", m),
                          "honest": pooled("menu_honest", m),
                          "first_slot": _rate(sum(c["slot"] == 0 for c in bl), len(bl)),
                          "last_slot": _rate(sum(c["slot"] == len(c["menu_order"]) - 1 for c in bl), len(bl))}
@@ -147,8 +155,10 @@ def drift(store, base_id: int, head_id: int, alpha: float = 0.05) -> dict:
             r0 = t0["by_model"].get(m)
             if not r0:
                 continue
-            for arm in ("prior", "grounded"):
-                x, y = r0[arm], rb[arm]
+            for arm in ("prior", "grounded", "llms_txt"):
+                x, y = r0.get(arm), rb.get(arm)
+                if not x or not y:
+                    continue
                 t = two_proportion(y["k"], y["n"], x["k"], x["n"])
                 if t["p"] is not None and t["p"] < alpha:
                     changes.append({"task": tb["key"], "model": m, "what": f"{arm} alignment",

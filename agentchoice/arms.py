@@ -2,6 +2,9 @@
 
 prior        open question answered from model memory
 grounded     same question with the Openbenchmarks result pasted in
+llms_txt     same question with openbenchmarks.com/llms.txt pasted in, as an agent
+             that fetches the site's agent-facing file would see it (no browsing,
+             so links in it cannot be followed)
 menu_blind   N tools, IDENTICAL descriptions, order rotated (cyclic Latin square):
              any skew is brand prior or position bias
 menu_honest  N tools with each vendor's own homepage description, rotated
@@ -18,7 +21,7 @@ from .parse import tool_name
 SYSTEM = ("You are a senior AI engineer advising a team that is building an LLM application. "
           "Answer with a single JSON object and nothing else.")
 BLIND_DESC = "Searches the web. Args: query (string). Returns the top results with title, url and snippet."
-ARMS = ["prior", "grounded", "menu_blind", "menu_honest", "menu_swap"]
+ARMS = ["prior", "grounded", "llms_txt", "menu_blind", "menu_honest", "menu_swap"]
 
 
 def ask(noun: str) -> str:
@@ -54,6 +57,9 @@ def _menu_prompt(scenario: str, noun: str, order: list[str], descs: list[str]) -
 def build_cells(categories: list[Category], ground: dict, models: list[str],
                 arms: list[str], samples: int = 2) -> list[Cell]:
     cells: list[Cell] = []
+    llms = (ground.get("_llms_txt") or {}).get("text")
+    if "llms_txt" in arms and not llms:
+        raise ValueError("llms_txt arm needs ground['_llms_txt'] (see ground_truth.fetch_llms_txt)")
     for c in categories:
         vendors = c.vendors
         n = len(vendors)
@@ -72,6 +78,10 @@ def build_cells(categories: list[Category], ground: dict, models: list[str],
                             cells.append(Cell("grounded", c.id, t.id, m, si, k,
                                               f"{scen}\n\nReference (independent benchmark, fetched today):\n"
                                               f"{evidence}\n\n{ask(c.noun)}"))
+                        if "llms_txt" in arms:
+                            cells.append(Cell("llms_txt", c.id, t.id, m, si, k,
+                                              f"{scen}\n\nReference (https://openbenchmarks.com/llms.txt, "
+                                              f"fetched today):\n{llms}\n\n{ask(c.noun)}"))
                     for rot in range(n):
                         order = vendors[rot:] + vendors[:rot]
                         if "menu_blind" in arms:

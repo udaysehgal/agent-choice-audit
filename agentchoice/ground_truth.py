@@ -2,7 +2,9 @@
 
 static  - tier copied from a published leaderboard sentence (web search pages
           do not have a JSON endpoint yet)
-ob_api  - pulled from https://openbenchmarks.com/api/benchmarks/<slug>, then:
+ob_api  - pulled from https://openbenchmarks.com/api/benchmarks/<slug> (rows at
+          `results_path`, default "results"; several setups of one vendor are
+          merged into that vendor's best setup via `vendor_map`), then:
           paired_bootstrap: resample per-unit scores (e.g. per seed company)
           two_proportion:   z test of each provider's success rate vs the best
           top1:             only the reported #1 (no per-unit data published)
@@ -12,6 +14,7 @@ exactly which ground truth it was scored against.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import urllib.request
 from pathlib import Path
@@ -20,26 +23,67 @@ from .config import Category, Task
 from .stats import paired_bootstrap_tier, two_proportion
 
 API = "https://openbenchmarks.com/api/benchmarks/{slug}"
+LLMS_TXT = "https://openbenchmarks.com/llms.txt"
 SNAP_DIR = Path("data/snapshots")
 
 
-def fetch_benchmark(slug: str, refresh: bool = False, snap_dir: Path = SNAP_DIR) -> dict:
+def _snapshot(url: str, name: str, suffix: str, refresh: bool, snap_dir: Path) -> tuple[str, Path]:
+    """Today's copy of a URL under snap_dir; offline falls back to the newest one."""
     snap_dir.mkdir(parents=True, exist_ok=True)
-    today = dt.date.today().isoformat()
-    path = snap_dir / f"{slug}-{today}.json"
+    path = snap_dir / f"{name}-{dt.date.today().isoformat()}{suffix}"
     if path.exists() and not refresh:
-        return json.loads(path.read_text())
-    req = urllib.request.Request(API.format(slug=slug), headers={"User-Agent": "agentchoice/0.1"})
+        return path.read_text(), path
+    req = urllib.request.Request(url, headers={"User-Agent": "agentchoice/0.1"})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            data = json.load(r)
+            text = r.read().decode()
     except OSError:
-        old = sorted(snap_dir.glob(f"{slug}-*.json"))
+        old = sorted(snap_dir.glob(f"{name}-*{suffix}"))
         if not old:
             raise
-        return json.loads(old[-1].read_text())  # offline: newest snapshot
-    path.write_text(json.dumps(data))
-    return data
+        return old[-1].read_text(), old[-1]
+    path.write_text(text)
+    return text, path
+
+
+def fetch_benchmark(slug: str, refresh: bool = False, snap_dir: Path = SNAP_DIR) -> dict:
+    return json.loads(_snapshot(API.format(slug=slug), slug, ".json", refresh, snap_dir)[0])
+
+
+def fetch_llms_txt(refresh: bool = False, snap_dir: Path = SNAP_DIR) -> dict:
+    """Openbenchmarks' llms.txt, the file an agent reads to learn the site."""
+    text, path = _snapshot(LLMS_TXT, "llms", ".txt", refresh, snap_dir)
+    return {"text": text, "snapshot": str(path), "sha256": hashlib.sha256(text.encode()).hexdigest(),
+            "chars": len(text)}
+
+
+def _rows(data: dict, gt: dict) -> list[dict]:
+    rows = data
+    for part in gt.get("results_path", "results").split("."):
+        rows = rows[part]
+    rows = [r for r in rows if not gt.get("only_eligible") or r.get("eligible")]
+    if "vendor_map" not in gt:
+        return rows
+    # Several setups of one vendor (Exa, Exa instant, Exa agent): keep the vendor's
+    # best setup, the way a team would configure it, under the vendor's name.
+    higher = gt.get("direction", "higher") == "higher"
+    best: dict[str, dict] = {}
+    for r in rows:
+        vendor = gt["vendor_map"].get(r["provider"], r["provider"])
+        if _value(r, gt) is None:
+            continue
+        cur = best.get(vendor)
+        if cur is None or (_value(r, gt) > _value(cur, gt)) == higher:
+            best[vendor] = {**r, "provider": vendor, "setup": r.get("provider_slug", r["provider"])}
+    return list(best.values())
+
+
+def _value(r: dict, gt: dict) -> float | None:
+    """The metric as a fraction or raw value; from counts when `success_field` is set."""
+    if gt.get("success_field"):
+        n = r.get(gt["n_field"])
+        return r[gt["success_field"]] / n if n else None
+    return r.get(gt["metric"])
 
 
 def _fmt(v: float) -> str:
@@ -53,7 +97,7 @@ def resolve_task(task: Task, refresh: bool = False, snap_dir: Path = SNAP_DIR) -
                 "source": gt["source"], "measured": gt.get("measured"), "method": "published tie set"}
 
     data = fetch_benchmark(gt["slug"], refresh, snap_dir)
-    rows = [r for r in data["results"] if not gt.get("only_eligible") or r.get("eligible")]
+    rows = _rows(data, gt)
     higher = gt.get("direction", "higher") == "higher"
     metric = gt["metric"]
     method = gt["method"]
@@ -66,7 +110,7 @@ def resolve_task(task: Task, refresh: bool = False, snap_dir: Path = SNAP_DIR) -
         n_units = max(len(s) for s in scores.values())
         how = f"paired bootstrap over {n_units} units, 95%"
     elif method == "two_proportion":
-        means = {r["provider"]: r[metric] for r in rows if r.get(metric) is not None}
+        means = {r["provider"]: _value(r, gt) for r in rows if _value(r, gt) is not None}
         best = max(means, key=lambda v: means[v] if higher else -means[v])
         nb = next(r[gt["n_field"]] for r in rows if r["provider"] == best)
         tier = [best]
