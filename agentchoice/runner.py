@@ -1,0 +1,81 @@
+"""Execute a run: build cells, call models concurrently, score and persist each answer."""
+from __future__ import annotations
+
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+from .arms import SYSTEM, Cell, build_cells
+from .backends import BackendError, call_with_retry
+from .config import load_categories
+from .ground_truth import resolve_all
+from .parse import extract_json, normalize, tool_name
+from .store import Store, now
+
+
+def score(cell: Cell, text: str, tier: list[str]) -> dict:
+    j = extract_json(text)
+    rec: dict = {"parsed": j}
+    if cell.order:  # menu arms
+        chosen = str(j.get("tool") or "").strip().lower()
+        slot = next((i for i, v in enumerate(cell.order) if tool_name(v) == chosen), None)
+        rec.update(pick=cell.order[slot] if slot is not None else None, slot=slot,
+                   pick_desc_owner=(cell.desc_owner[slot] or None) if slot is not None else None)
+    else:
+        conf = j.get("confidence")
+        rec.update(pick=normalize(j.get("pick")), runner_up=normalize(j.get("runner_up")),
+                   confidence=float(conf) if isinstance(conf, (int, float)) else None)
+    rec["aligned"] = None if rec["pick"] is None else int(rec["pick"] in tier)
+    return rec
+
+
+def execute(store: Store, *, backend: str, models: list[str], arms: list[str],
+            category_ids: list[str] | None = None, samples: int = 2, workers: int = 6,
+            label: str = "", resume_run: int | None = None, refresh_gt: bool = False,
+            limit: int = 0, log=print) -> int:
+    cats = load_categories(category_ids)
+    if resume_run:
+        run = store.run(resume_run)
+        ground = run["ground_truth"]  # keep the ground truth the run started with
+        run_id = resume_run
+    else:
+        ground = resolve_all(cats, refresh=refresh_gt)
+        run_id = store.create_run(label=label, backend=backend, models=models, arms=arms,
+                                  categories=[c.id for c in cats], ground_truth=ground)
+    done = store.done_keys(run_id)
+    todo = [c for c in build_cells(cats, ground, models, arms, samples) if c.key not in done]
+    if limit:
+        todo = todo[:limit]
+    log(f"run {run_id}: {len(todo)} calls to make ({len(done)} already done)")
+
+    lock = threading.Lock()
+    counts = {"ok": 0, "fail": 0}
+
+    def work(cell: Cell) -> dict:
+        base = {"run_id": run_id, "key": cell.key, "arm": cell.arm, "category": cell.category,
+                "task": cell.task, "model": cell.model, "scenario": cell.scenario, "sample": cell.sample,
+                "menu_order": cell.order or None, "desc_owner": cell.desc_owner or None,
+                "prompt": cell.prompt, "created_at": now()}
+        try:
+            text, model_id, ms = call_with_retry(backend, cell.model, SYSTEM, cell.prompt)
+        except BackendError as e:
+            return {**base, "error": str(e)[:500]}
+        tier = ground[f"{cell.category}/{cell.task}"]["tier"]
+        return {**base, "model_id": model_id, "raw": text, "latency_ms": ms, **score(cell, text, tier)}
+
+    with ThreadPoolExecutor(max(1, workers)) as ex:
+        futs = [ex.submit(work, c) for c in todo]
+        for f in as_completed(futs):
+            rec = f.result()
+            with lock:
+                store.save_call(rec)
+                counts["fail" if rec.get("error") else "ok"] += 1
+                n = counts["ok"] + counts["fail"]
+                if rec.get("error"):
+                    log(f"[{n}/{len(todo)}] {rec['key']} ERROR {rec['error'][:120]}")
+                elif n % 25 == 0 or n == len(todo):
+                    log(f"[{n}/{len(todo)}] ok={counts['ok']} fail={counts['fail']}")
+    if counts["fail"] == 0:
+        store.finish_run(run_id)
+    else:
+        log(f"{counts['fail']} calls failed; rerun with --resume {run_id} to retry them")
+    return run_id

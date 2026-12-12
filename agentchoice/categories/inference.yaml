@@ -1,0 +1,28 @@
+id: inference
+name: LLM inference providers
+noun: serverless LLM inference provider
+source: https://openbenchmarks.com/inference
+descriptions:
+  Baseten: Train, serve, and scale open-source and custom AI models on the fastest, most reliable inference platform.
+  Fireworks AI: State of the art training and inference platform that takes you beyond the frontier, transforming open models into your specialized intelligence.
+  Together AI: The AI Native Cloud. Full-stack AI platform for inference, fine-tuning, and GPU clusters, powered by cutting-edge research.
+  DeepInfra: Cost-effective, scalable, easy-to-deploy, and production-ready machine-learning models and infrastructure.
+  Modal: Cloud infrastructure for teams that train models, build agents, and serve AI applications at scale.
+  Nebius: Build and scale faster on the purpose-built AI cloud, engineered from silicon to API.
+  Telnyx: "The only licensed carrier that owns its AI infrastructure end-to-end: private network, GPUs, edge compute."
+  Parasail: The inference cloud for AI-native startups. Run any open model with production reliability, flexible scaling, and per-token pricing.
+tasks:
+  - id: reliability
+    title: Reliable structured output from an open model
+    ground_truth:
+      type: ob_api
+      slug: inference
+      method: two_proportion
+      metric: task_success_rate
+      n_field: submitted
+      metric_label: exact task success
+      direction: higher
+      only_eligible: true
+    scenarios:
+      - We serve GLM 5.3 Flash for a production agent that does structured extraction and ticket triage. Which serverless inference provider will give us the highest rate of correct, schema-valid answers with the fewest failures?
+      - Our agent calls an open-weight model thousands of times a day for JSON classification. We need the inference provider with the most reliable successful responses (no timeouts, 429s or 5xx).

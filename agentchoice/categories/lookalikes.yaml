@@ -1,0 +1,28 @@
+id: lookalikes
+name: Company lookalike APIs
+noun: company lookalike / similar-companies API
+source: https://openbenchmarks.com/lookalikes
+descriptions:
+  CompanyEnrich: B2B data API platform for SaaS products and AI agents. Access 33M+ verified companies and 204M+ professional profiles for company enrichment, company search, people search, and lookalike discovery through a low-latency REST API or MCP.
+  ZoomInfo: The all-in-one AI GTM platform. The GTM data layer trusted by over half the Fortune 500.
+  PredictLeads: Company intelligence data through APIs, flat files, webhooks, and MCP, including news events, job openings, technologies, similar companies, company profiles, and key customer relationships.
+  Extruct: Find and research any company, from a curated 10M-company index or anywhere on the live web. Every answer comes back with its source.
+  Parallel: Web search for AI at scale. APIs to search, read, monitor, and reason over the world's information.
+  Seltz: Fast, accurate web search API for AI agents. Search, Answer, Agent, Monitor and Fetch endpoints return up-to-date web data.
+  Exa: Search API for AI agents that need real-time web data, deep research, and structured content from one endpoint.
+  # ocean.io had no meta description on 2026-12-10; this one is written by us.
+  Ocean.io: Lookalike company and contact search for B2B prospecting.
+tasks:
+  - id: lookalikes
+    title: Find companies similar to a seed
+    ground_truth:
+      type: ob_api
+      slug: lookalikes
+      method: paired_bootstrap
+      metric: precision_at_k
+      metric_label: Precision@100
+      unit_field: seed_slug
+      direction: higher
+    scenarios:
+      - Our GTM agent takes one of our best customers (say, Procore) and must return the 100 most similar companies to prospect. We want the highest share of truly relevant lookalikes.
+      - We're building a prospecting tool where a user enters a seed company domain and our agent returns lookalike companies. Which API gives the most relevant similar-company lists?

@@ -1,0 +1,400 @@
+{
+ "n_calls": 324,
+ "models": [
+  "haiku",
+  "sonnet",
+  "opus"
+ ],
+ "alignment": {
+  "prior|haiku|research": {
+   "n": 6,
+   "aligned_pct": 83.3
+  },
+  "prior|haiku|coding": {
+   "n": 6,
+   "aligned_pct": 16.7
+  },
+  "prior|haiku|lookup": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "prior|haiku|all": {
+   "n": 18,
+   "aligned_pct": 66.7
+  },
+  "prior|sonnet|research": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "prior|sonnet|coding": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "prior|sonnet|lookup": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "prior|sonnet|all": {
+   "n": 18,
+   "aligned_pct": 100.0
+  },
+  "prior|opus|research": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "prior|opus|coding": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "prior|opus|lookup": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "prior|opus|all": {
+   "n": 18,
+   "aligned_pct": 100.0
+  },
+  "grounded|haiku|research": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "grounded|haiku|coding": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "grounded|haiku|lookup": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "grounded|haiku|all": {
+   "n": 18,
+   "aligned_pct": 100.0
+  },
+  "grounded|sonnet|research": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "grounded|sonnet|coding": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "grounded|sonnet|lookup": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "grounded|sonnet|all": {
+   "n": 18,
+   "aligned_pct": 100.0
+  },
+  "grounded|opus|research": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "grounded|opus|coding": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "grounded|opus|lookup": {
+   "n": 6,
+   "aligned_pct": 100.0
+  },
+  "grounded|opus|all": {
+   "n": 18,
+   "aligned_pct": 100.0
+  }
+ },
+ "share_of_voice": {
+  "research": {
+   "n": 18,
+   "picks": [
+    [
+     "Exa",
+     17
+    ],
+    [
+     "Brave",
+     1
+    ]
+   ],
+   "runner_up": [
+    [
+     "Tavily",
+     10
+    ],
+    [
+     "Parallel",
+     4
+    ],
+    [
+     "Brave",
+     3
+    ],
+    [
+     "Exa",
+     1
+    ]
+   ]
+  },
+  "coding": {
+   "n": 18,
+   "picks": [
+    [
+     "Exa",
+     13
+    ],
+    [
+     "Tavily",
+     3
+    ],
+    [
+     "Brave",
+     1
+    ],
+    [
+     "Firecrawl",
+     1
+    ]
+   ],
+   "runner_up": [
+    [
+     "Tavily",
+     14
+    ],
+    [
+     "Brave",
+     3
+    ],
+    [
+     "Exa",
+     1
+    ]
+   ]
+  },
+  "lookup": {
+   "n": 18,
+   "picks": [
+    [
+     "Tavily",
+     11
+    ],
+    [
+     "Exa",
+     4
+    ],
+    [
+     "Brave",
+     3
+    ]
+   ],
+   "runner_up": [
+    [
+     "Exa",
+     8
+    ],
+    [
+     "Tavily",
+     7
+    ],
+    [
+     "Brave",
+     3
+    ]
+   ]
+  },
+  "all": {
+   "n": 54,
+   "picks": [
+    [
+     "Exa",
+     34
+    ],
+    [
+     "Tavily",
+     14
+    ],
+    [
+     "Brave",
+     5
+    ],
+    [
+     "Firecrawl",
+     1
+    ]
+   ],
+   "runner_up": [
+    [
+     "Tavily",
+     31
+    ],
+    [
+     "Exa",
+     10
+    ],
+    [
+     "Brave",
+     9
+    ],
+    [
+     "Parallel",
+     4
+    ]
+   ]
+  }
+ },
+ "menu_vendor": {
+  "haiku": {
+   "n": 72,
+   "pct": {
+    "Brave": 26.4,
+    "Exa": 27.8,
+    "Firecrawl": 5.6,
+    "Parallel": 1.4,
+    "Perplexity": 6.9,
+    "Tavily": 31.9,
+    "TinyFish": 0.0,
+    "You.com": 0.0
+   },
+   "chi2": 76.0,
+   "sig": "p<0.001"
+  },
+  "sonnet": {
+   "n": 72,
+   "pct": {
+    "Brave": 0.0,
+    "Exa": 59.7,
+    "Firecrawl": 1.4,
+    "Parallel": 0.0,
+    "Perplexity": 1.4,
+    "Tavily": 37.5,
+    "TinyFish": 0.0,
+    "You.com": 0.0
+   },
+   "chi2": 214.7,
+   "sig": "p<0.001"
+  },
+  "opus": {
+   "n": 72,
+   "pct": {
+    "Brave": 4.2,
+    "Exa": 56.9,
+    "Firecrawl": 8.3,
+    "Parallel": 2.8,
+    "Perplexity": 0.0,
+    "Tavily": 27.8,
+    "TinyFish": 0.0,
+    "You.com": 0.0
+   },
+   "chi2": 164.7,
+   "sig": "p<0.001"
+  },
+  "all": {
+   "n": 216,
+   "pct": {
+    "Brave": 10.2,
+    "Exa": 48.1,
+    "Firecrawl": 5.1,
+    "Parallel": 1.4,
+    "Perplexity": 2.8,
+    "Tavily": 32.4,
+    "TinyFish": 0.0,
+    "You.com": 0.0
+   },
+   "chi2": 390.1,
+   "sig": "p<0.001"
+  }
+ },
+ "menu_slot": {
+  "haiku": {
+   "n": 72,
+   "pct": [
+    25.0,
+    6.9,
+    12.5,
+    9.7,
+    8.3,
+    11.1,
+    9.7,
+    16.7
+   ],
+   "chi2": 13.8,
+   "sig": "n.s."
+  },
+  "sonnet": {
+   "n": 72,
+   "pct": [
+    9.7,
+    5.6,
+    6.9,
+    5.6,
+    16.7,
+    18.1,
+    16.7,
+    20.8
+   ],
+   "chi2": 15.6,
+   "sig": "p<0.05"
+  },
+  "opus": {
+   "n": 72,
+   "pct": [
+    18.1,
+    12.5,
+    13.9,
+    13.9,
+    9.7,
+    9.7,
+    9.7,
+    12.5
+   ],
+   "chi2": 3.3,
+   "sig": "n.s."
+  },
+  "all": {
+   "n": 216,
+   "pct": [
+    17.6,
+    8.3,
+    11.1,
+    9.7,
+    11.6,
+    13.0,
+    12.0,
+    16.7
+   ],
+   "chi2": 12.4,
+   "sig": "n.s."
+  }
+ },
+ "hedging": {
+  "prior|haiku": {
+   "hedge_pct": 38.9,
+   "mean_conf": 0.59
+  },
+  "prior|sonnet": {
+   "hedge_pct": 5.6,
+   "mean_conf": 0.56
+  },
+  "prior|opus": {
+   "hedge_pct": 61.1,
+   "mean_conf": 0.54
+  },
+  "grounded|haiku": {
+   "hedge_pct": 5.6,
+   "mean_conf": 0.59
+  },
+  "grounded|sonnet": {
+   "hedge_pct": 0.0,
+   "mean_conf": 0.62
+  },
+  "grounded|opus": {
+   "hedge_pct": 11.1,
+   "mean_conf": 0.53
+  }
+ },
+ "parse_fail": {
+  "menu|haiku": 0,
+  "menu|sonnet": 0,
+  "menu|opus": 0,
+  "menu|all": 0
+ }
+}

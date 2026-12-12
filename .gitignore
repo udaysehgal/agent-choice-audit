@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.env
+data/*.log
+results/run.log
+
+# voice re-check: local audio and venvs
+voice-recheck/recordings/
+voice-recheck/.venv-asr/
+voice-recheck/__pycache__/
+voice-recheck/retime.log

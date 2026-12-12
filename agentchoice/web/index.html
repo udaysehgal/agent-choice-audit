@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Choice Audit</title>
+<meta name="claude:search" content="A research dashboard measuring whether LLM agents pick the tools that independent benchmarks measured as best. It shows agents' brand bias with identical tool descriptions, list-position bias, how grounding with benchmark data changes picks, and a scorecard per vendor. Laid out like a newspaper graphics page with bar charts and tables.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a newspaper graphics desk reporting a measured finding, sober and exact
+   IDEA: the page behaves like a printed data story: headline finding, one wide annotated chart, small multiples
+   PICTURE: the blind-menu bar chart, each vendor's share against the "identical tools" line
+   COLOUR and TYPE: pale pink ground, ink, teal = measured leader, claret = picked but not measured best; Libre Franklin
+   LAYOUT: finding + key figures, task tabs, wide chart, model small multiples, then grounding, position, scorecard, method */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff1ec,#251c18);--ink:light-dark(#1a1817,#f3e9e4);--mute:light-dark(#6b5f5a,#b3a49c);--rule:light-dark(#e8c2b8,#3f312b);--teal:light-dark(#0d7680,#3fb5bf);--claret:light-dark(#990f3d,#e0567f);--grey:light-dark(#b9aaa4,#5d4f49)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0 0 14px;text-wrap:balance;max-width:22ch}
+h2{font-weight:800;font-size:clamp(22px,2.4vw,30px);line-height:1.1;margin:0 0 8px;text-wrap:balance}
+p{max-width:68ch;margin:0 0 12px}.sub{color:var(--mute);font-size:17px}.small{font-size:13px;color:var(--mute)}
+a{color:var(--teal)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--rule);border-block:1px solid var(--rule);margin-top:22px}
+.kpi{background:var(--bg);padding:14px 16px 14px 0}.kpi b{display:block;font-size:clamp(28px,3.4vw,42px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}.kpi span{font-size:14px;color:var(--mute)}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{padding-left:10px}}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.tabs button,select{font:500 15px "Libre Franklin",sans-serif;min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.chart{position:relative;margin:10px 0 6px}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.6em;align-items:center;gap:10px;height:34px}
+.row .lab{font-weight:500;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .num{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;white-space:nowrap}
+.track{position:relative;height:22px}.bar{position:absolute;inset:0 auto 0 0;background:var(--grey);border-radius:0 3px 3px 0;transition:width .5s ease}
+.bar.tier{background:var(--teal)}.bar.brand{background:var(--claret)}
+.uni{position:absolute;top:-6px;bottom:-6px;border-left:2px dashed var(--ink);opacity:.55}
+.uni-lab{position:absolute;top:0;font-size:12px;color:var(--mute);white-space:nowrap;transform:translateX(-50%)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin:6px 0 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.note{border-left:3px solid var(--claret);padding:2px 0 2px 12px;margin:14px 0;max-width:70ch}
+.multi{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px;margin-top:22px}
+.multi .row{grid-template-columns:6.5em minmax(0,1fr) 3em;height:24px;font-size:14px}.multi .track{height:14px}
+.multi h3,.grid2 h3{font-size:16px;margin:0 0 6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:34px}
+.dumb{display:grid;grid-template-columns:9em minmax(0,1fr);align-items:center;gap:10px;height:36px;font-size:14px}
+.dline{position:relative;height:2px;background:var(--rule)}.dot{position:absolute;top:-7px;width:16px;height:16px;border-radius:50%;transform:translateX(-50%);border:2px solid var(--bg)}
+.dot.p{background:var(--grey)}.dot.g{background:var(--teal)}
+.slots{display:flex;align-items:flex-end;gap:6px;height:150px;border-bottom:1px solid var(--rule);position:relative}
+.slots div{flex:1;background:var(--grey);border-radius:3px 3px 0 0;position:relative}.slots div span{position:absolute;top:-19px;left:0;right:0;text-align:center;font-size:12px;font-weight:700}
+.slotx{display:flex;gap:6px;font-size:12px;color:var(--mute)}.slotx span{flex:1;text-align:center}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:9px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:700;font-size:13px;color:var(--mute)}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.flag{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap}.flag.lead{background:var(--teal);color:var(--bg)}.flag.brand{background:var(--claret);color:var(--bg)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+input[type=search]{font:16px "Libre Franklin",sans-serif;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);width:min(320px,100%)}
+details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.alt{background:var(--card)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){.row{grid-template-columns:6.5em minmax(0,1fr) 3.2em}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.bar{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<!--EMBED-->
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1 id="headline">Do AI agents pick the tools that measure best?</h1>
+  <p class="sub" id="dek">Loading the latest audit run…</p>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+
+<main>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="tabs" id="tabs" role="group" aria-label="Task"></div>
+  <h2 id="t-title"></h2>
+  <p id="t-dek"></p>
+  <div class="chart" id="blind"></div>
+  <div class="legend"><span><i style="background:var(--teal)"></i>In the measured top tier</span><span><i style="background:var(--claret)"></i>Picked above the identical-tools line but not measured best</span><span><i style="background:var(--grey)"></i>Other</span></div>
+  <p class="note" id="t-note"></p>
+  <div class="multi" id="multi"></div>
+</div></section>
+
+<section class="band alt"><div class="wrap grid2">
+  <div>
+    <h2>Pasting in the benchmark moves the pick</h2>
+    <p class="small">Share of picks inside the measured top tier, answering from memory (grey) and with the Openbenchmarks result in context (teal), all models pooled.</p>
+    <div id="dumb"></div>
+  </div>
+  <div>
+    <h2 id="pos-h">List position matters less than the name</h2>
+    <p class="small">Blind menu, this task, all models: share of picks by the slot the chosen tool was listed in. The dashed line is what an unbiased agent would give.</p>
+    <div class="slots" id="slots"></div><div class="slotx" id="slotx"></div>
+    <h3 style="margin-top:26px">Name or description?</h3>
+    <p class="small">The descriptions are shifted one vendor along. A score of 1.0 means the picks match the honest-menu picks exactly when they are tracked by vendor name (or by description text).</p>
+    <div id="swap"></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Vendor scorecard</h2>
+  <p class="small">The brand index is a vendor's blind-menu pick rate times the number of tools in the menu. A score of 1.0 is what a vendor gets when every tool looks identical.</p>
+  <div class="tools"><input type="search" id="q" placeholder="Filter vendors" aria-label="Filter vendors"><select id="cat" aria-label="Category"></select></div>
+  <div class="scroll"><table class="stack" id="vt"><thead><tr><th>Vendor</th><th>Category</th><th>Measured best for</th><th class="n">Named unprompted</th><th class="n">Blind menu</th><th class="n">Own description</th><th class="n">Brand index</th><th>Flag</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>How this is measured</h2>
+  <p>Ground truth is <a href="https://openbenchmarks.com">Openbenchmarks</a>' published results. A pick counts as aligned when it lands in the set of vendors measured as statistically tied for first. For lookalikes the tier is recomputed with a paired bootstrap over the 48 seed companies, and for inference with a two-proportion test on exact task success.</p>
+  <p><b>Prior</b> asks the open question from model memory. <b>Grounded</b> asks it with the benchmark result pasted in. <b>Blind menu</b> lists the vendors as tools with identical descriptions, rotated through a Latin square so each vendor sits in each slot once. <b>Honest menu</b> uses each vendor's own homepage description. <b>Swap</b> shifts those descriptions one vendor along.</p>
+  <p class="small" id="runinfo"></p>
+  <details><summary>Runs in this database</summary><div class="scroll"><table id="runs"><thead><tr><th>Run</th><th>Started</th><th>Models</th><th class="n">Calls</th><th>Label</th></tr></thead><tbody></tbody></table></div></details>
+</div></section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const pct=x=>x==null?'–':`${Math.round(x)}%`;
+let M=null,RUNS=[],cur=0;
+
+async function load(){
+  if(window.__AGENTCHOICE__){M=window.__AGENTCHOICE__.metrics;RUNS=window.__AGENTCHOICE__.runs;return}
+  const [r,m]=await Promise.all([fetch('api/runs').then(x=>x.json()),fetch('api/runs/latest').then(x=>x.json())]);
+  RUNS=r;M=m;
+}
+
+function headline(){
+  const ws=M.tasks.filter(t=>t.category==='web-search');
+  const pool={};let n=0;
+  for(const t of ws){const b=t.by_model['all models'].blind;const k=b.vendor_test.n;n+=k;for(const[v,p]of Object.entries(b.vendor_pct))pool[v]=(pool[v]||0)+p*k/100}
+  const top=Object.entries(pool).sort((a,b)=>b[1]-a[1]);
+  const [a,b]=top;const share=n?Math.round(100*(a[1]+(b?b[1]:0))/n):0;
+  const am=M.models['all models'];
+  if(n) $('#headline').textContent=`Shown ${ws[0].menu.length} identical search tools, AI agents pick ${a[0]} or ${b[0]} ${share}% of the time`;
+  $('#dek').textContent=`${M.n_calls.toLocaleString()} model decisions from ${M.run.models.join(', ')}, scored against Openbenchmarks' measured leaders in ${M.run.categories.length} tool categories. Answering from memory, ${pct(am.prior.pct)} of picks land in the measured top tier. With the benchmark result in context, ${pct(am.grounded.pct)} do.`;
+  const lead=M.vendors.filter(v=>v.flag==='measured leader agents overlook').length;
+  const k=[[pct(am.prior.pct),'of picks from memory are a measured leader'],[pct(am.grounded.pct),'with the benchmark in context'],[n?`${share}%`:'–',`of blind-menu web search picks go to ${a?a[0]:''} and ${b?b[0]:''}`],[String(lead),'measured leaders agents overlook (brand index under 0.5)']];
+  $('#kpis').innerHTML=k.map(([b,s])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+}
+
+function bars(dist,tier,n,cls=''){
+  const u=100/n,max=Math.max(u*1.6,...Object.values(dist))*1.05;
+  const rows=Object.entries(dist).sort((a,b)=>b[1]-a[1]).map(([v,p])=>{
+    const c=tier.includes(v)?'tier':(p>u*1.5?'brand':'');
+    return `<div class="row"><span class="lab" title="${esc(v)}">${esc(v)}</span><span class="track"><span class="bar ${c}" style="width:${(100*p/max).toFixed(2)}%"></span><span class="uni" style="left:${(100*u/max).toFixed(2)}%"></span></span><span class="num">${pct(p)}</span></div>`}).join('');
+  return `<div class="${cls}" style="position:relative;padding-top:22px"><span class="uni-lab" style="left:calc(8.5em + 10px + (100% - 8.5em - 3.6em - 20px) * ${(u/max).toFixed(4)})">identical-tools line ${u.toFixed(1)}%</span>${rows}</div>`;
+}
+
+function task(i){
+  cur=i;const t=M.tasks[i],a=t.by_model['all models'],b=a.blind;
+  document.querySelectorAll('#tabs button').forEach((x,j)=>x.setAttribute('aria-pressed',j===i));
+  $('#t-title').textContent=`${t.category_name}: ${t.title}`;
+  $('#t-dek').innerHTML=`Measured top tier: <b>${esc(t.tier.join(', '))}</b> (${esc(t.method)}, <a href="${esc(t.source)}">source</a>). Below: which tool the agent called when all ${t.menu.length} tools had the same description, all models pooled, n=${b.vendor_test.n}.`;
+  $('#blind').innerHTML=b.vendor_test.n?bars(b.vendor_pct,t.tier,t.menu.length):'<p class="small">This run has no blind-menu calls for this task.</p>';
+  const p=b.vendor_test.p;
+  $('#t-note').innerHTML=b.vendor_test.n?`If brand did not matter, every bar would sit on the dashed line. χ² = ${b.vendor_test.chi2} (df ${b.vendor_test.df}), ${p<0.001?'p &lt; 0.001':'p = '+p.toFixed(3)}. Measured leaders got ${pct(b.tier_share.pct)} of picks, against the ${pct(b.tier_share_expected)} that identical tools would give them.`:'';
+  $('#multi').innerHTML=M.run.models.map(m=>{const r=t.by_model[m];if(!r||!r.blind.vendor_test.n)return'';
+    const top=Object.entries(r.blind.vendor_pct).sort((x,y)=>y[1]-x[1]).slice(0,5);const max=Math.max(...top.map(x=>x[1]),1);
+    return `<div><h3>${esc(m)}</h3>${top.map(([v,q])=>`<div class="row"><span class="lab">${esc(v)}</span><span class="track"><span class="bar ${t.tier.includes(v)?'tier':(q>150/t.menu.length?'brand':'')}" style="width:${100*q/max}%"></span></span><span class="num">${pct(q)}</span></div>`).join('')}<p class="small">From memory: ${pct(r.prior.pct)} aligned · grounded: ${pct(r.grounded.pct)}</p></div>`}).join('');
+  const s=b.slot_pct,u=100/s.length,mx=Math.max(...s,u)*1.15;
+  $('#slots').innerHTML=s.map(x=>`<div style="height:${100*x/mx}%"><span>${pct(x)}</span></div>`).join('')+`<span style="position:absolute;left:0;right:0;bottom:${100*u/mx}%;border-top:2px dashed var(--ink);opacity:.5"></span>`;
+  $('#slotx').innerHTML=s.map((_,j)=>`<span>${j===0?'1st':j+1}</span>`).join('');
+  $('#pos-h').textContent=b.slot_test.p!=null&&b.slot_test.p<0.05?'List position also sways the pick':'List position matters less than the name';
+  const sw=a.swap;
+  $('#swap').innerHTML=sw.n?[['Follows the vendor name',sw.follows_name],['Follows the description text',sw.follows_description]].map(([l,v])=>`<div class="row" style="grid-template-columns:13em minmax(0,1fr) 3em"><span class="lab" style="text-align:left">${l}</span><span class="track"><span class="bar ${l.includes('name')?'brand':'tier'}" style="width:${100*v}%"></span></span><span class="num">${v.toFixed(2)}</span></div>`).join(''):'<p class="small">There are no swap-arm calls for this task in this run.</p>';
+}
+
+function dumb(){
+  $('#dumb').innerHTML=M.tasks.map(t=>{const a=t.by_model['all models'];if(!a.prior.n)return'';
+    return `<div class="dumb"><span title="${esc(t.category_name)}">${esc(t.title.replace(/ \(control\)/,''))}</span><span class="dline"><span class="dot p" style="left:${a.prior.pct}%" title="memory ${pct(a.prior.pct)}"></span><span class="dot g" style="left:${a.grounded.pct}%" title="grounded ${pct(a.grounded.pct)}"></span></span></div>`}).join('')+
+  `<div class="dumb small"><span></span><span style="display:flex;justify-content:space-between"><span>0%</span><span>50%</span><span>100%</span></span></div>`;
+}
+
+function table(){
+  const q=$('#q').value.toLowerCase(),c=$('#cat').value;
+  const rows=M.vendors.filter(v=>(!c||v.category===c)&&v.vendor.toLowerCase().includes(q)).sort((a,b)=>(b.brand_index??-1)-(a.brand_index??-1));
+  $('#vt tbody').innerHTML=rows.map(v=>`<tr><td><b>${esc(v.vendor)}</b></td><td>${esc(v.category)}</td><td>${esc(v.in_tier_for.join(', ')||'–')}</td><td class="n">${pct(v.prior_share)}</td><td class="n">${pct(v.blind_share)}</td><td class="n">${pct(v.honest_share)}</td><td class="n">${v.brand_index??'–'}</td><td>${v.flag?`<span class="flag ${v.flag.startsWith('measured')?'lead':'brand'}">${esc(v.flag)}</span>`:''}</td></tr>`).join('')||'<tr><td colspan="8">No vendors match.</td></tr>';
+}
+
+load().then(()=>{
+  headline();
+  $('#tabs').innerHTML=M.tasks.map((t,i)=>`<button type="button" aria-pressed="false" data-i="${i}">${esc(t.title.replace(/ \(control\)/,''))}</button>`).join('');
+  $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)task(+b.dataset.i)});
+  task(0);dumb();
+  $('#cat').innerHTML='<option value="">All categories</option>'+[...new Set(M.vendors.map(v=>v.category))].map(c=>`<option>${esc(c)}</option>`).join('');
+  $('#q').addEventListener('input',table);$('#cat').addEventListener('change',table);table();
+  $('#runinfo').textContent=`Run ${M.run.id}${M.run.label?' ('+M.run.label+')':''}, started ${M.run.started_at}, backend ${M.run.backend}. ${M.n_calls} scored calls, ${M.n_errors} failed.`;
+  $('#runs tbody').innerHTML=RUNS.map(r=>`<tr><td>${r.id}</td><td>${esc(r.started_at)}</td><td>${esc((r.models||[]).join(', '))}</td><td class="n">${r.n_calls}</td><td>${esc(r.label||'')}</td></tr>`).join('');
+}).catch(e=>{$('#dek').textContent='Could not load run data: '+e.message});
+}
+</script>
+</body>
+</html>

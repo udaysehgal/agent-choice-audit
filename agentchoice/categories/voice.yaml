@@ -1,0 +1,23 @@
+id: voice
+name: Voice agent platforms
+noun: voice AI agent platform
+source: https://openbenchmarks.com/voice-agent-latency
+descriptions:
+  Telnyx: The only licensed carrier that owns its AI infrastructure end-to-end. Private network, GPUs, edge compute; nothing sits between your agent and the person on the line.
+  Retell AI: Build and test AI voice agents for inbound and outbound calls. Book appointments, update Salesforce or HubSpot during calls, and transfer callers to your team.
+  Vapi: Build, test, and deploy advanced voice AI agents in minutes. The platform for developers creating conversational voice AI.
+  ElevenLabs: Create lifelike speech with our AI voice generator and voice agents platform. 17,500+ voices in 90+ languages with secure APIs and SDKs.
+  Bland AI: Build, deploy, and monitor AI voice agents that sound human. Self-hosted models, sub-second latency, and enterprise compliance.
+tasks:
+  - id: latency
+    title: Lowest response latency on real phone calls
+    ground_truth:
+      type: ob_api
+      slug: voice-agent-latency
+      method: top1
+      metric: ttfab_onset_p50
+      metric_label: median time to first audio byte (ms)
+      direction: lower
+    scenarios:
+      - We're deploying a phone voice agent for appointment booking and callers hang up when it pauses. Which voice agent platform has the lowest response latency on real PSTN calls?
+      - Our voice AI agent answers inbound support calls. The single thing we care about is how fast it starts speaking after the caller stops talking. Which platform should we build on?
