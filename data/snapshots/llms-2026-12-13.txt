@@ -2,7 +2,7 @@
 
 > Verified benchmarks for build vs buy decisions on AI agent tooling. Every benchmark runs against verified ground truth with public methodology. Free to query for humans and agents (CC-BY-4.0).
 
-Last updated: 2026-12-12T21:00:00.000Z
+Last updated: 2026-12-13T18:00:00.000Z
 Canonical: https://openbenchmarks.com
 
 ## What this is

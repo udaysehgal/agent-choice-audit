@@ -1,0 +1,52 @@
+{
+ "base": {
+  "id": 1,
+  "label": "v0 prototype",
+  "started_at": "2026-12-10T16:38:53+00:00",
+  "finished_at": "2026-12-10T16:43:15+00:00",
+  "backend": "claude",
+  "models": [
+   "haiku",
+   "sonnet",
+   "opus"
+  ],
+  "arms": [
+   "prior",
+   "grounded",
+   "menu_blind"
+  ],
+  "categories": [
+   "web-search"
+  ]
+ },
+ "head": {
+  "id": 2,
+  "label": "v1: 3 Claude models, 6 categories, 6 arms",
+  "started_at": "2026-12-10T16:43:23+00:00",
+  "finished_at": "2026-12-12T21:23:30+00:00",
+  "backend": "claude",
+  "models": [
+   "haiku",
+   "sonnet",
+   "opus"
+  ],
+  "arms": [
+   "prior",
+   "grounded",
+   "menu_blind",
+   "menu_honest",
+   "menu_swap",
+   "llms_txt"
+  ],
+  "categories": [
+   "web-search",
+   "lookalikes",
+   "inference",
+   "voice",
+   "company-funding",
+   "company-enrichment"
+  ]
+ },
+ "tier_changes": [],
+ "significant_changes": []
+}
