@@ -1,6 +1,7 @@
 # Daily drift run. Needs OPENROUTER_API_KEY (any OpenAI-compatible endpoint works)
-# and/or ANTHROPIC_API_KEY as repository secrets. Commits the database so the
-# history, and drift between days, stays in the repo.
+# as a repository secret. Without it the job skips instead of recording failures.
+# A run with any failed call exits non-zero, so nothing is committed; only a
+# complete run updates the database, report, dashboard and drift file.
 name: daily-audit
 on:
   schedule: [{ cron: "30 3 * * *" }]
@@ -14,8 +15,20 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - name: check secret
+        id: key
+        env: { KEY: "${{ secrets.OPENROUTER_API_KEY }}" }
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::OPENROUTER_API_KEY is not set; skipping the daily audit"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
       - run: pip install -e .
+        if: steps.key.outputs.ok == 'true'
       - name: run
+        if: steps.key.outputs.ok == 'true'
         env:
           OPENAI_BASE_URL: https://openrouter.ai/api/v1
           OPENAI_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -26,9 +39,16 @@ jobs:
           agentchoice report latest -o results/REPORT.md
           agentchoice export-site latest -o site
       - name: drift vs previous run
+        if: steps.key.outputs.ok == 'true'
         run: |
           ids=$(sqlite3 data/agentchoice.db "select id from runs where finished_at is not null order by id desc limit 2")
           set -- $ids; [ -n "$2" ] && agentchoice drift $2 $1 > results/drift-latest.json || true
-      - run: |
+      - name: commit
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          agentchoice prune
           git config user.name "agentchoice-bot"; git config user.email "bot@users.noreply.github.com"
-          git add data results site && git commit -m "daily audit $(date -u +%F)" && git push || echo "nothing to commit"
+          git add data results site
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "daily audit $(date -u +%F)"
+          git push   # a failed push (e.g. the database over GitHub's 100 MB limit) fails the job

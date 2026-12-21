@@ -53,7 +53,10 @@ agentchoice report latest -o results/REPORT.md
 agentchoice drift 2 3              # significant changes between runs (two-proportion tests)
 agentchoice export-site -o site    # static dashboard with data embedded
 agentchoice serve                  # API + dashboard on :8000
+agentchoice prune                  # drop runs where no call succeeded, shrink the database
 ```
+
+A run checks its backend's credentials before it starts and stops at the first rejected key (HTTP 401/403), so a missing secret never fills the database with failures. The daily workflow skips when `OPENROUTER_API_KEY` is not set and commits only complete runs. Prompts for the `llms_txt` arm store llms.txt by reference to the run's snapshot, which keeps each run near 1 MB.
 
 Runs can be resumed (`--resume RUN_ID` retries only the failed or missing calls) and extended (`--extend RUN_ID --categories ... --arms ...` adds categories or arms to a finished run; tasks it already scored keep their original ground truth). `agentchoice rescore RUN_ID` re-parses stored answers after a parser fix, without calling any model. `--backend mock` runs the whole pipeline offline, which is what CI does.
 

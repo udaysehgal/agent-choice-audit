@@ -26,6 +26,23 @@ class BackendError(RuntimeError):
     pass
 
 
+class FatalBackendError(BackendError):
+    """An error every later call would hit too (missing or rejected credentials):
+    the run stops instead of recording the same failure for every call."""
+
+
+REQUIRED_ENV = {"anthropic": ["ANTHROPIC_API_KEY"], "openai": ["OPENAI_API_KEY"]}
+
+
+def preflight(backend: str) -> None:
+    """Fail before a run is created when the backend cannot work at all."""
+    if backend not in BACKENDS:
+        raise FatalBackendError(f"unknown backend {backend!r}; choose from {', '.join(BACKENDS)}")
+    missing = [k for k in REQUIRED_ENV.get(backend, []) if not os.environ.get(k, "").strip()]
+    if missing:
+        raise FatalBackendError(f"backend {backend!r} needs {', '.join(missing)} set and non-empty")
+
+
 def _post(url: str, body: dict, headers: dict, timeout: int = 300) -> dict:
     req = urllib.request.Request(url, data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", **headers})
@@ -33,7 +50,8 @@ def _post(url: str, body: dict, headers: dict, timeout: int = 300) -> dict:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        raise BackendError(f"HTTP {e.code}: {e.read()[:300]!r}") from e
+        cls = FatalBackendError if e.code in (401, 403) else BackendError
+        raise cls(f"HTTP {e.code}: {e.read()[:300]!r}") from e
 
 
 def claude_cli(model: str, system: str, prompt: str) -> tuple[str, str]:
@@ -98,9 +116,11 @@ def call_with_retry(backend: str, model: str, system: str, prompt: str,
         try:
             text, used = fn(model, system, prompt)
             return text, used, int((time.monotonic() - t0) * 1000)
-        except (BackendError, OSError, subprocess.TimeoutExpired, KeyError) as e:
+        except FatalBackendError as e:  # bad credentials: retrying cannot help
+            raise FatalBackendError(f"{backend}:{model}: {e}") from e
+        except KeyError as e:  # missing API key
+            raise FatalBackendError(f"{backend}:{model}: missing environment variable {e}") from e
+        except (BackendError, OSError, subprocess.TimeoutExpired) as e:
             last = e
-            if isinstance(e, KeyError):  # missing API key: no point retrying
-                break
             time.sleep(base_delay * (2 ** i) + random.random())
     raise BackendError(f"{backend}:{model} failed after retries: {last}")

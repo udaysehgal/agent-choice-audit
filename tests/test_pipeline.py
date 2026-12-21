@@ -2,12 +2,13 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from agentchoice import ground_truth, runner
+from agentchoice import backends, ground_truth, runner
+from agentchoice.backends import FatalBackendError
 from agentchoice.metrics import compute, drift
 from agentchoice.report import render
 from agentchoice.runner import execute
 from agentchoice.server import create_app
-from agentchoice.store import Store
+from agentchoice.store import LLMS_MARK, Store
 
 FAKE = {
     "lookalikes": {"name": "Lookalike Benchmark", "page_url": "https://x/lookalikes", "last_updated": "2026-10-16",
@@ -127,3 +128,50 @@ def test_full_pipeline(store, tmp_path):
     assert "Agent Choice Audit" in client.get("/llms.txt").text
     assert client.get("/api/runs/999").status_code == 404
     assert client.get("/").status_code == 200
+
+
+def test_llms_txt_prompt_is_stored_by_reference(store):
+    rid = execute(store, backend="mock", models=["m1"], arms=["llms_txt"], category_ids=["voice"],
+                  samples=1, log=lambda *_: None)
+    raw = store.db.execute("SELECT prompt FROM calls WHERE run_id=? AND arm='llms_txt'", (rid,)).fetchall()
+    assert raw and all(LLMS["text"] not in r["prompt"] and LLMS_MARK in r["prompt"] for r in raw)
+    # read back through the store, the prompt is exactly what the model saw
+    assert all(LLMS["text"] in c["prompt"] and LLMS_MARK not in c["prompt"] for c in store.calls(rid))
+
+
+def test_prune_drops_failed_runs_and_compacts_old_prompts(store):
+    good = execute(store, backend="mock", models=["m1"], arms=["llms_txt"], category_ids=["voice"],
+                   samples=1, log=lambda *_: None)
+    # an old-style row holding the full text, and a run where every call failed
+    store.db.execute("UPDATE calls SET prompt=replace(prompt, ?, ?) WHERE run_id=?", (LLMS_MARK, LLMS["text"], good))
+    bad = store.create_run(label="all failed", backend="openai", models=["x"], arms=["prior"],
+                           categories=["voice"], ground_truth={})
+    store.save_call({"run_id": bad, "key": "k", "arm": "prior", "category": "voice", "task": "latency",
+                     "model": "x", "error": "HTTP 401"})
+    out = store.prune()
+    assert out["deleted_runs"] == [bad] and out["compacted_prompts"] > 0
+    assert store.run(bad) is None and store.run(good)
+    assert all(LLMS["text"] in c["prompt"] for c in store.calls(good))
+
+
+def test_missing_key_fails_before_a_run_exists(store, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    with pytest.raises(FatalBackendError, match="OPENAI_API_KEY"):
+        execute(store, backend="openai", models=["m1"], arms=["prior"], category_ids=["voice"],
+                samples=1, log=lambda *_: None)
+    assert store.runs() == []
+
+
+def test_rejected_key_aborts_and_leaves_no_run(store, monkeypatch):
+    calls = []
+
+    def reject(model, system, prompt):
+        calls.append(model)
+        raise FatalBackendError("HTTP 401: no key")
+
+    monkeypatch.setitem(backends.BACKENDS, "mock", reject)
+    with pytest.raises(FatalBackendError):
+        execute(store, backend="mock", models=["m1"], arms=["prior", "grounded"], samples=1, workers=1,
+                log=lambda *_: None)
+    assert store.runs() == []
+    assert len(calls) == 1  # stopped at the first rejection: no retries, no further calls

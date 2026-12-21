@@ -40,6 +40,12 @@ CALL_COLS = ["run_id", "key", "arm", "category", "task", "model", "model_id", "s
              "runner_up", "confidence", "aligned", "latency_ms", "error", "created_at"]
 
 
+# The llms_txt arm pastes the whole of openbenchmarks.com/llms.txt (about 55 KB) into
+# its prompt. The run already keeps that text in ground_truth["_llms_txt"], so each
+# stored prompt holds this marker instead and calls() puts the text back on read.
+LLMS_MARK = "<<llms.txt: runs.ground_truth._llms_txt.text>>"
+
+
 def now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
@@ -99,7 +105,9 @@ class Store:
         return {r["key"] for r in self.db.execute(
             "SELECT key FROM calls WHERE run_id=? AND error IS NULL", (run_id,))}
 
-    def save_call(self, rec: dict) -> None:
+    def save_call(self, rec: dict, llms_text: str | None = None) -> None:
+        if llms_text and rec.get("prompt") and llms_text in rec["prompt"]:
+            rec = {**rec, "prompt": rec["prompt"].replace(llms_text, LLMS_MARK)}
         vals = [json.dumps(rec[c]) if isinstance(rec.get(c), (list, dict)) else rec.get(c) for c in CALL_COLS]
         self.db.execute(f"INSERT OR REPLACE INTO calls({','.join(CALL_COLS)}) VALUES ({','.join('?' * len(CALL_COLS))})",
                         vals)
@@ -119,9 +127,44 @@ class Store:
                 q += f" AND {k}=?"
                 args.append(v)
         out = []
+        llms_text = None
         for r in self.db.execute(q + " ORDER BY id", args):
             d = dict(r)
+            if d.get("prompt") and LLMS_MARK in d["prompt"]:
+                if llms_text is None:
+                    gt = (self.run(run_id) or {}).get("ground_truth") or {}
+                    llms_text = (gt.get("_llms_txt") or {}).get("text") or ""
+                d["prompt"] = d["prompt"].replace(LLMS_MARK, llms_text)
             for k in ("menu_order", "desc_owner", "parsed"):
                 d[k] = json.loads(d[k]) if d.get(k) else None
             out.append(d)
         return out
+
+    # maintenance
+    def delete_run(self, run_id: int) -> None:
+        self.db.execute("DELETE FROM calls WHERE run_id=?", (run_id,))
+        self.db.execute("DELETE FROM runs WHERE id=?", (run_id,))
+        self.db.commit()
+
+    def prune(self) -> dict:
+        """Delete runs where no call succeeded, store llms.txt prompts by reference,
+        and reclaim the space. Successful calls and their answers are untouched."""
+        empty = [r["id"] for r in self.db.execute(
+            "SELECT r.id FROM runs r WHERE NOT EXISTS "
+            "(SELECT 1 FROM calls c WHERE c.run_id=r.id AND c.error IS NULL)")]
+        for rid in empty:
+            self.delete_run(rid)
+        compacted = 0
+        for r in self.runs():
+            text = ((r.get("ground_truth") or {}).get("_llms_txt") or {}).get("text")
+            if not text:
+                continue
+            for c in self.db.execute("SELECT id, prompt FROM calls WHERE run_id=? AND arm='llms_txt'",
+                                     (r["id"],)).fetchall():
+                if c["prompt"] and text in c["prompt"]:
+                    self.db.execute("UPDATE calls SET prompt=? WHERE id=?",
+                                    (c["prompt"].replace(text, LLMS_MARK), c["id"]))
+                    compacted += 1
+        self.db.commit()
+        self.db.execute("VACUUM")
+        return {"deleted_runs": empty, "compacted_prompts": compacted}
