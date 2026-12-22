@@ -8,6 +8,8 @@
   agentchoice export-site [RUN_ID] -o site/     static dashboard with data embedded
   agentchoice import-legacy results/raw.jsonl   import the v0 prototype run
   agentchoice serve [--port 8000]               API + dashboard
+  agentchoice regrade RUN TASK... --reason R   fix a run's ground truth for some tasks and rescore
+  agentchoice prune                             drop runs with no successful call, shrink the database
 """
 from __future__ import annotations
 
@@ -38,17 +40,36 @@ def cmd_ground_truth(a, store):
 
 
 def cmd_run(a, store):
+    from .backends import FatalBackendError
     from .runner import execute
-    rid = execute(store, backend=a.backend, models=a.models.split(","), arms=a.arms.split(","),
+    try:
+        rid = execute(store, backend=a.backend, models=a.models.split(","), arms=a.arms.split(","),
                   category_ids=a.categories, samples=a.samples, workers=a.workers, label=a.label,
                   resume_run=a.resume, extend_run=a.extend, refresh_gt=a.refresh, limit=a.limit,
                   log=lambda *x: print(*x, flush=True))
+    except FatalBackendError as e:
+        sys.exit(f"run aborted: {e}")
+    if not (store.run(rid) or {}).get("finished_at"):
+        sys.exit(f"run {rid} has failed calls; retry them with: agentchoice run --resume {rid}")
     print(f"run {rid} saved to {store.path}. Next: agentchoice report {rid}")
+
+
+def cmd_prune(a, store):
+    before = store.path.stat().st_size if store.path.exists() else 0
+    out = store.prune()
+    after = store.path.stat().st_size if store.path.exists() else 0
+    print(f"deleted runs {out['deleted_runs'] or 'none'}; {out['compacted_prompts']} llms.txt prompts stored by "
+          f"reference; {before / 1e6:.1f} MB -> {after / 1e6:.1f} MB")
 
 
 def cmd_rescore(a, store):
     from .runner import rescore
     print(f"run {a.run}: {rescore(store, a.run)} calls rescored")
+
+
+def cmd_regrade(a, store):
+    from .runner import regrade
+    print(json.dumps(regrade(store, a.run, a.tasks, a.reason), indent=1))
 
 
 def cmd_runs(a, store):
@@ -142,6 +163,10 @@ def main(argv=None):
 
     s = sub.add_parser("rescore", help="re-parse a run's stored answers with the current parser")
     s.add_argument("run", type=int)
+    s = sub.add_parser("regrade", help="re-resolve some tasks' ground truth in a run and rescore it")
+    s.add_argument("run", type=int)
+    s.add_argument("tasks", nargs="+", metavar="CATEGORY/TASK")
+    s.add_argument("--reason", required=True)
     sub.add_parser("runs")
     s = sub.add_parser("report")
     s.add_argument("run", nargs="?", default="latest")
@@ -154,6 +179,7 @@ def main(argv=None):
     s.add_argument("-o", "--output", default="site")
     s = sub.add_parser("import-legacy")
     s.add_argument("path")
+    sub.add_parser("prune", help="delete runs with no successful call and shrink the database")
     s = sub.add_parser("serve")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8000)

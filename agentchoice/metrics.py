@@ -1,6 +1,7 @@
 """Turn a run's calls into the numbers the report, API and dashboard show."""
 from __future__ import annotations
 
+import math
 from collections import Counter, defaultdict
 
 from .config import load_categories
@@ -24,8 +25,10 @@ def _dist(picks: list[str | None], universe: list[str] | None = None) -> dict:
 
 def _tv(a: dict, b: dict) -> float:
     """Total variation distance between two percentage distributions."""
-    keys = set(a) | set(b)
-    return round(sum(abs(a.get(k, 0) - b.get(k, 0)) for k in keys) / 200, 3)
+    # Sorted keys and math.fsum: a set's order depends on the hash seed, and a float sum
+    # in a different order can land on the other side of a rounding boundary.
+    keys = sorted(set(a) | set(b))
+    return round(math.fsum(abs(a.get(k, 0) - b.get(k, 0)) for k in keys) / 200, 3)
 
 
 def compute(store, run_id: int) -> dict:

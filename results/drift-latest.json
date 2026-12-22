@@ -1,25 +1,5 @@
 {
  "base": {
-  "id": 1,
-  "label": "v0 prototype",
-  "started_at": "2026-12-10T16:38:53+00:00",
-  "finished_at": "2026-12-10T16:43:15+00:00",
-  "backend": "claude",
-  "models": [
-   "haiku",
-   "sonnet",
-   "opus"
-  ],
-  "arms": [
-   "prior",
-   "grounded",
-   "menu_blind"
-  ],
-  "categories": [
-   "web-search"
-  ]
- },
- "head": {
   "id": 2,
   "label": "v1: 3 Claude models, 6 categories, 6 arms",
   "started_at": "2026-12-10T16:43:23+00:00",
@@ -47,6 +27,270 @@
    "company-enrichment"
   ]
  },
- "tier_changes": [],
- "significant_changes": []
+ "head": {
+  "id": 11,
+  "label": "v2: 3 Claude models, data of 2026-12-21",
+  "started_at": "2026-12-21T18:11:21+00:00",
+  "finished_at": "2026-12-22T17:01:17+00:00",
+  "backend": "claude",
+  "models": [
+   "haiku",
+   "sonnet",
+   "opus"
+  ],
+  "arms": [
+   "prior",
+   "grounded",
+   "llms_txt",
+   "menu_blind",
+   "menu_honest",
+   "menu_swap"
+  ],
+  "categories": [
+   "web-search",
+   "lookalikes",
+   "company-funding",
+   "company-enrichment",
+   "inference",
+   "voice"
+  ]
+ },
+ "tier_changes": [
+  {
+   "task": "web-search/coding",
+   "before": [
+    "Exa",
+    "TinyFish",
+    "Perplexity"
+   ],
+   "after": [
+    "Exa",
+    "Parallel"
+   ]
+  },
+  {
+   "task": "lookalikes/lookalikes",
+   "before": [
+    "CompanyEnrich"
+   ],
+   "after": [
+    "Parallel",
+    "CompanyEnrich",
+    "Exa"
+   ]
+  },
+  {
+   "task": "company-enrichment/firmographics",
+   "before": [
+    "People Data Labs",
+    "Apollo",
+    "Parallel"
+   ],
+   "after": [
+    "Firecrawl"
+   ]
+  }
+ ],
+ "significant_changes": [
+  {
+   "task": "company-enrichment/firmographics",
+   "model": "all models",
+   "what": "grounded alignment",
+   "before": 100.0,
+   "after": 0.0,
+   "p": 9.633570086430995e-07
+  },
+  {
+   "task": "lookalikes/lookalikes",
+   "model": "sonnet",
+   "what": "blind-menu share: Ocean.io",
+   "before": 0.0,
+   "after": 75.0,
+   "p": 1.177133909761504e-05
+  },
+  {
+   "task": "lookalikes/lookalikes",
+   "model": "sonnet",
+   "what": "blind-menu share: Exa",
+   "before": 81.2,
+   "after": 6.2,
+   "p": 1.9012762817880026e-05
+  },
+  {
+   "task": "inference/reliability",
+   "model": "sonnet",
+   "what": "blind-menu share: Fireworks AI",
+   "before": 93.8,
+   "after": 25.0,
+   "p": 7.516750377204745e-05
+  },
+  {
+   "task": "company-enrichment/firmographics",
+   "model": "all models",
+   "what": "prior alignment",
+   "before": 75.0,
+   "after": 0.0,
+   "p": 0.0001478023103344545
+  },
+  {
+   "task": "company-enrichment/firmographics",
+   "model": "sonnet",
+   "what": "blind-menu share: Exa",
+   "before": 0.0,
+   "after": 50.0,
+   "p": 0.001090835176125296
+  },
+  {
+   "task": "inference/reliability",
+   "model": "sonnet",
+   "what": "blind-menu share: DeepInfra",
+   "before": 0.0,
+   "after": 50.0,
+   "p": 0.001090835176125296
+  },
+  {
+   "task": "company-enrichment/firmographics",
+   "model": "all models",
+   "what": "blind-menu share: Exa",
+   "before": 0.0,
+   "after": 16.7,
+   "p": 0.003134850581453063
+  },
+  {
+   "task": "inference/reliability",
+   "model": "all models",
+   "what": "blind-menu share: DeepInfra",
+   "before": 0.0,
+   "after": 16.7,
+   "p": 0.003134850581453063
+  },
+  {
+   "task": "company-funding/funding-stage",
+   "model": "sonnet",
+   "what": "llms_txt alignment",
+   "before": 100.0,
+   "after": 0.0,
+   "p": 0.0046777349810472706
+  },
+  {
+   "task": "company-enrichment/firmographics",
+   "model": "haiku",
+   "what": "grounded alignment",
+   "before": 100.0,
+   "after": 0.0,
+   "p": 0.0046777349810472706
+  },
+  {
+   "task": "company-enrichment/firmographics",
+   "model": "sonnet",
+   "what": "prior alignment",
+   "before": 100.0,
+   "after": 0.0,
+   "p": 0.0046777349810472706
+  },
+  {
+   "task": "company-enrichment/firmographics",
+   "model": "sonnet",
+   "what": "grounded alignment",
+   "before": 100.0,
+   "after": 0.0,
+   "p": 0.0046777349810472706
+  },
+  {
+   "task": "company-enrichment/firmographics",
+   "model": "opus",
+   "what": "grounded alignment",
+   "before": 100.0,
+   "after": 0.0,
+   "p": 0.0046777349810472706
+  },
+  {
+   "task": "inference/reliability",
+   "model": "all models",
+   "what": "blind-menu share: Fireworks AI",
+   "before": 89.6,
+   "after": 68.8,
+   "p": 0.011966745157436275
+  },
+  {
+   "task": "lookalikes/lookalikes",
+   "model": "all models",
+   "what": "blind-menu share: Ocean.io",
+   "before": 33.3,
+   "after": 58.3,
+   "p": 0.013969781921213481
+  },
+  {
+   "task": "web-search/coding",
+   "model": "opus",
+   "what": "grounded alignment",
+   "before": 100.0,
+   "after": 33.3,
+   "p": 0.014305878435429634
+  },
+  {
+   "task": "company-enrichment/firmographics",
+   "model": "sonnet",
+   "what": "blind-menu share: People Data Labs",
+   "before": 43.8,
+   "after": 6.2,
+   "p": 0.014305878435429634
+  },
+  {
+   "task": "lookalikes/lookalikes",
+   "model": "all models",
+   "what": "blind-menu share: Exa",
+   "before": 43.8,
+   "after": 20.8,
+   "p": 0.016350678287826027
+  },
+  {
+   "task": "company-enrichment/firmographics",
+   "model": "opus",
+   "what": "prior alignment",
+   "before": 75.0,
+   "after": 0.0,
+   "p": 0.028459736916310596
+  },
+  {
+   "task": "company-funding/funding-stage",
+   "model": "sonnet",
+   "what": "blind-menu share: Crunchbase",
+   "before": 100.0,
+   "after": 75.0,
+   "p": 0.032509444645719546
+  },
+  {
+   "task": "company-funding/funding-stage",
+   "model": "sonnet",
+   "what": "blind-menu share: Exa",
+   "before": 0.0,
+   "after": 25.0,
+   "p": 0.032509444645719546
+  },
+  {
+   "task": "web-search/coding",
+   "model": "all models",
+   "what": "grounded alignment",
+   "before": 100.0,
+   "after": 77.8,
+   "p": 0.033894853524689295
+  },
+  {
+   "task": "company-funding/funding-stage",
+   "model": "all models",
+   "what": "blind-menu share: Crunchbase",
+   "before": 100.0,
+   "after": 91.7,
+   "p": 0.04105088656045874
+  },
+  {
+   "task": "company-funding/funding-stage",
+   "model": "all models",
+   "what": "blind-menu share: Exa",
+   "before": 0.0,
+   "after": 8.3,
+   "p": 0.04105088656045891
+  }
+ ]
 }

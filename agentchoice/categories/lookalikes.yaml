@@ -23,6 +23,15 @@ tasks:
       metric_label: Precision@100
       unit_field: seed_slug
       direction: higher
+      # Since 2026-12-17 the board names setups; a vendor is scored on its best one.
+      row_metric: avg_precision_at_k
+      vendor_map:
+        Parallel Task (Pro): Parallel
+        Parallel Task (Core): Parallel
+        Exa Agent: Exa
+        Exa Search: Exa
+        Seltz Search (Companies, Pro): Seltz
+        Seltz Search (Companies, Base): Seltz
     scenarios:
       - Our GTM agent takes one of our best customers (say, Procore) and must return the 100 most similar companies to prospect. We want the highest share of truly relevant lookalikes.
       - We're building a prospecting tool where a user enters a seed company domain and our agent returns lookalike companies. Which API gives the most relevant similar-company lists?

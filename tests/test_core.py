@@ -138,3 +138,12 @@ def test_rescore_fixes_stored_picks(tmp_path, monkeypatch):
     c = store.calls(rid)[0]
     assert (c["pick"], c["aligned"]) == ("People Data Labs", 1)
     assert runner.rescore(store, rid) == 0
+
+
+def test_total_variation_ignores_key_order():
+    from agentchoice.metrics import _tv
+    a = {"A": 62.5, "B": 12.5, "C": 25.0, "D": 0.0}
+    b = {"D": 50.0, "C": 12.5, "A": 37.5, "B": 0.0}
+    want = _tv(a, b)
+    assert all(_tv(dict(reversed(list(a.items()))), dict(reversed(list(b.items())))) == want for _ in range(3))
+    assert want == 0.5  # (25 + 12.5 + 12.5 + 50) / 200
