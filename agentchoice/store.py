@@ -75,6 +75,10 @@ class Store:
                         (json.dumps(arms), json.dumps(categories), json.dumps(ground_truth), run_id))
         self.db.commit()
 
+    def set_ground_truth(self, run_id: int, ground_truth: dict) -> None:
+        self.db.execute("UPDATE runs SET ground_truth=? WHERE id=?", (json.dumps(ground_truth), run_id))
+        self.db.commit()
+
     def finish_run(self, run_id: int) -> None:
         self.db.execute("UPDATE runs SET finished_at=? WHERE id=?", (now(), run_id))
         self.db.commit()

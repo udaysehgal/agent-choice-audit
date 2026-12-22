@@ -37,15 +37,14 @@ tasks:
     ground_truth:
       type: static
       source: https://openbenchmarks.com/web-search-for-coding-agents
-      measured: "2026-12-05"
-      tier: [Exa, TinyFish, Perplexity]
+      measured: "2026-12-18"
+      tier: [Exa, Parallel]
       evidence: >-
-        Openbenchmarks Web Search for Coding Agents benchmark (100 tickets: a coding agent must patch an
-        httpx client against current official enterprise API docs such as ServiceNow, Workday and SAP;
-        model, budgets and runner fixed, only the search API varies). With search + fetch, 4 endpoints are
-        statistically tied for the highest task completion (77.7-83.0%): Exa type=deep, Exa type=auto,
-        TinyFish and Perplexity search_context_size=high. With search only, Perplexity
-        search_context_size=low has the highest task completion (77.3%). Model-only baseline: 0.
+        Openbenchmarks Web Search for Coding Agents benchmark, version 2 (246 private questions about
+        enterprise API docs, search only, same agent model and search budget, scored on pass rate by fixed
+        code). Exa lite, Parallel fast and Parallel advanced are statistically tied for the highest pass rate
+        (86.0-90.7%): Exa lite 90.7%, Parallel fast 86.4%, Parallel advanced 86.0%. Then Perplexity fast 82.0%,
+        Keenable pro 77.6%. Replaces the 2026-12-05 tier (Exa, TinyFish, Perplexity) from version 1.
     scenarios:
       - We are building a coding agent that integrates with enterprise APIs (Workday, SAP, ServiceNow). It must search the web for the vendor's current official API docs and patch code to the right endpoint.
       - Our internal coding assistant keeps hallucinating endpoints for enterprise SaaS APIs. We want to give it a web search tool so it can look up the official documentation before writing the call.

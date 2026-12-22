@@ -28,6 +28,7 @@ tasks:
       vendor_map:
         Parallel Responses API (medium): Parallel
         Exa instant: Exa
+        Exa Search: Exa
         Nimble standard: Nimble
         Nimble lite: Nimble
         Seltz news: Seltz

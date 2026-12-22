@@ -62,18 +62,23 @@ def _rows(data: dict, gt: dict) -> list[dict]:
     for part in gt.get("results_path", "results").split("."):
         rows = rows[part]
     rows = [r for r in rows if not gt.get("only_eligible") or r.get("eligible")]
+    if gt.get("provider_field"):  # boards that name the vendor e.g. "provider_name"
+        rows = [{**r, "provider": r[gt["provider_field"]]} for r in rows]
     if "vendor_map" not in gt:
         return rows
     # Several setups of one vendor (Exa, Exa instant, Exa agent): keep the vendor's
     # best setup, the way a team would configure it, under the vendor's name.
     higher = gt.get("direction", "higher") == "higher"
     best: dict[str, dict] = {}
+    # Per-unit boards (paired bootstrap) keep the metric in each cell; `row_metric`
+    # names the row-level average used to pick a vendor's best setup.
+    val = (lambda r: r.get(gt["row_metric"])) if gt.get("row_metric") else (lambda r: _value(r, gt))
     for r in rows:
         vendor = gt["vendor_map"].get(r["provider"], r["provider"])
-        if _value(r, gt) is None:
+        if val(r) is None:
             continue
         cur = best.get(vendor)
-        if cur is None or (_value(r, gt) > _value(cur, gt)) == higher:
+        if cur is None or (val(r) > val(cur)) == higher:
             best[vendor] = {**r, "provider": vendor, "setup": r.get("provider_slug", r["provider"])}
     return list(best.values())
 
@@ -83,7 +88,8 @@ def _value(r: dict, gt: dict) -> float | None:
     if gt.get("success_field"):
         n = r.get(gt["n_field"])
         return r[gt["success_field"]] / n if n else None
-    return r.get(gt["metric"])
+    v = r.get(gt["metric"])
+    return v / gt["scale"] if v is not None and gt.get("scale") else v  # scale: 100 for a % metric
 
 
 def _fmt(v: float) -> str:

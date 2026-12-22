@@ -12,9 +12,16 @@ from agentchoice.store import LLMS_MARK, Store
 
 FAKE = {
     "lookalikes": {"name": "Lookalike Benchmark", "page_url": "https://x/lookalikes", "last_updated": "2026-10-16",
-                   "results": [{"provider": v, "cells": [{"seed_slug": f"s{i}", "precision_at_k": base + i % 3}
-                                                         for i in range(20)]}
-                               for v, base in [("CompanyEnrich", 70), ("Seltz", 60), ("Exa", 50)]]},
+                   # setup-named rows, as the board has used since 2026-12-17
+                   "results": [{"provider": v, "avg_precision_at_k": base + 1,
+                                "cells": [{"seed_slug": f"s{i}", "precision_at_k": base + i % 3} for i in range(20)]}
+                               for v, base in [("CompanyEnrich", 70), ("Exa Agent", 69.5), ("Exa Search", 40),
+                                               ("Seltz Search (Companies, Pro)", 60)]]},
+    "company-enrichment": {"providers": [
+        {"provider_name": "Firecrawl Agent", "avg_correct_field_yield_pct": 95.9, "total_cases": 873},
+        {"provider_name": "Parallel Task (Core)", "avg_correct_field_yield_pct": 95.0, "total_cases": 873},
+        {"provider_name": "Parallel Task (Pro)", "avg_correct_field_yield_pct": 94.0, "total_cases": 873},
+        {"provider_name": "People Data Labs Enrichment", "avg_correct_field_yield_pct": 80.0, "total_cases": 873}]},
     "inference": {"name": "Inference", "page_url": "https://x/inference", "last_updated": "2026-09-03",
                   "results": [{"provider": "Fireworks AI", "eligible": True, "task_success_rate": 0.995, "submitted": 600},
                               {"provider": "Baseten", "eligible": True, "task_success_rate": 0.95, "submitted": 600},
@@ -50,14 +57,20 @@ def store(tmp_path, monkeypatch):
 def test_ground_truth_methods(store):
     from agentchoice.config import load_categories
     g = ground_truth.resolve_all(load_categories())
-    assert g["lookalikes/lookalikes"]["tier"] == ["CompanyEnrich"]
+    # setups merge into vendors: Exa is scored on Exa Agent, its best setup
+    look = g["lookalikes/lookalikes"]
+    assert look["tier"] == ["CompanyEnrich"]
+    assert set(dict(look["board"])) == {"CompanyEnrich", "Exa", "Seltz"}
+    assert dict(look["board"])["Exa"] == pytest.approx(70.45)  # mean of Exa Agent's cells
+    enrich = g["company-enrichment/firmographics"]
+    assert enrich["tier"] == ["Firecrawl", "Parallel"]   # 95.9 vs 95.0 on 873 is not separable
+    assert dict(enrich["board"])["Parallel"] == pytest.approx(95.0)  # best of Parallel's setups
     assert g["inference/reliability"]["tier"] == ["Fireworks AI"]  # ineligible Nebius excluded
     assert g["voice/latency"]["tier"] == ["Telnyx"]
     assert "Parallel" in g["web-search/research"]["tier"]
     funding = g["company-funding/funding-stage"]
     assert funding["tier"] == ["Firecrawl", "Exa"]          # Exa instant merged into Exa
     assert dict(funding["board"])["Firecrawl"] == pytest.approx(277 / 3)  # best setup kept
-    assert g["company-enrichment/firmographics"]["tier"] == ["People Data Labs", "Apollo", "Parallel"]
 
 
 def test_extend_adds_categories_and_arms_without_rescoring(store):
@@ -175,3 +188,17 @@ def test_rejected_key_aborts_and_leaves_no_run(store, monkeypatch):
                 log=lambda *_: None)
     assert store.runs() == []
     assert len(calls) == 1  # stopped at the first rejection: no retries, no further calls
+
+
+def test_regrade_rescores_against_a_corrected_tier(store):
+    rid = execute(store, backend="mock", models=["m1"], arms=["prior", "grounded"], category_ids=["voice"],
+                  samples=1, log=lambda *_: None)
+    gt = store.run(rid)["ground_truth"]
+    gt["voice/latency"]["tier"] = ["Vapi"]  # a stale hand-copied tier
+    store.set_ground_truth(rid, gt)
+    runner.rescore(store, rid)
+    out = runner.regrade(store, rid, ["voice/latency"], reason="test")
+    assert out["tier_changes"] == {"voice/latency": {"before": ["Vapi"], "after": ["Telnyx"]}}
+    g = store.run(rid)["ground_truth"]["voice/latency"]
+    assert g["superseded"]["tier"] == ["Vapi"] and g["regraded"]["reason"] == "test"
+    assert all(c["aligned"] == int(c["pick"] == "Telnyx") for c in store.calls(rid) if c["pick"])

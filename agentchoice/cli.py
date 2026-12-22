@@ -8,6 +8,7 @@
   agentchoice export-site [RUN_ID] -o site/     static dashboard with data embedded
   agentchoice import-legacy results/raw.jsonl   import the v0 prototype run
   agentchoice serve [--port 8000]               API + dashboard
+  agentchoice regrade RUN TASK... --reason R   fix a run's ground truth for some tasks and rescore
   agentchoice prune                             drop runs with no successful call, shrink the database
 """
 from __future__ import annotations
@@ -64,6 +65,11 @@ def cmd_prune(a, store):
 def cmd_rescore(a, store):
     from .runner import rescore
     print(f"run {a.run}: {rescore(store, a.run)} calls rescored")
+
+
+def cmd_regrade(a, store):
+    from .runner import regrade
+    print(json.dumps(regrade(store, a.run, a.tasks, a.reason), indent=1))
 
 
 def cmd_runs(a, store):
@@ -157,6 +163,10 @@ def main(argv=None):
 
     s = sub.add_parser("rescore", help="re-parse a run's stored answers with the current parser")
     s.add_argument("run", type=int)
+    s = sub.add_parser("regrade", help="re-resolve some tasks' ground truth in a run and rescore it")
+    s.add_argument("run", type=int)
+    s.add_argument("tasks", nargs="+", metavar="CATEGORY/TASK")
+    s.add_argument("--reason", required=True)
     sub.add_parser("runs")
     s = sub.add_parser("report")
     s.add_argument("run", nargs="?", default="latest")

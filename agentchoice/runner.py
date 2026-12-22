@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from .arms import SYSTEM, Cell, build_cells
 from .backends import BackendError, FatalBackendError, call_with_retry, preflight
 from .config import load_categories
-from .ground_truth import fetch_llms_txt, resolve_all
+from .ground_truth import fetch_llms_txt, resolve_all, resolve_task
 from .parse import extract_json, normalize, tool_name
 from .store import Store, now
 
@@ -130,3 +130,24 @@ def rescore(store: Store, run_id: int) -> int:
             store.update_score(c["id"], rec)
             changed += 1
     return changed
+
+
+def regrade(store: Store, run_id: int, tasks: list[str], reason: str) -> dict:
+    """Re-resolve the ground truth of some tasks in a finished run (a stale published
+    tier, a vendor-name mapping fix) and rescore its stored answers. No model is
+    called. The tier the run was first scored against is kept under `superseded`."""
+    run = store.run(run_id)
+    ground = dict(run["ground_truth"])
+    cats = {c.id: c for c in load_categories(run["categories"])}
+    changed = {}
+    for key in tasks:
+        cat_id, task_id = key.split("/")
+        task = next(t for t in cats[cat_id].tasks if t.id == task_id)
+        new = resolve_task(task)
+        old = ground[key]
+        if new["tier"] != old["tier"]:
+            changed[key] = {"before": old["tier"], "after": new["tier"]}
+        ground[key] = {**new, "superseded": {k: old.get(k) for k in ("tier", "method", "measured")},
+                       "regraded": {"at": now(), "reason": reason}}
+    store.set_ground_truth(run_id, ground)
+    return {"tier_changes": changed, "rescored_calls": rescore(store, run_id)}
